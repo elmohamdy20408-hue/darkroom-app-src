@@ -1,0 +1,144 @@
+# Darkroom Windows qualification on GitHub Actions (free tier).
+# Starts only by workflow_dispatch or by a push that changes .github/trigger/run.txt (one commit = one run) (one dispatch = one run, no automatic retries).
+# Same scripts as the CircleCI job (ci-stage3-supervisor.ps1 -> ci-darkroom-run.ps1, ci-retain-dist.ps1); nothing is rewritten.
+# Cost: windows-2022 is $0.010 per minute against the account's included usage; a run is about 30 min (about $0.30). The account has
+# $0 budgets (no paid overage) and no payment method on file.
+name: darkroom-win-qual
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/trigger/run.txt']
+  workflow_dispatch:
+    inputs:
+      run_installer_smoke:
+        description: 'Also build and smoke the Inno Setup installer (extra minutes; off by default)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darkroom-win-qual
+  cancel-in-progress: false
+
+jobs:
+  darkroom-win-qual:
+    runs-on: windows-2022
+    timeout-minutes: 140
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Checkout the branch that was dispatched
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Runner facts (session, desktop size, tools) - evidence only
+        timeout-minutes: 3
+        run: |
+          New-Item -ItemType Directory -Force -Path 'darkroom\evidence' | Out-Null
+          $f = 'darkroom\evidence\gha-runner-facts.txt'
+          "head $env:GITHUB_SHA" | Out-File $f -Encoding ascii
+          "runner $env:RUNNER_NAME os $env:RUNNER_OS arch $env:RUNNER_ARCH image $env:ImageOS $env:ImageVersion" | Out-File $f -Append -Encoding ascii
+          "workspace $env:GITHUB_WORKSPACE" | Out-File $f -Append -Encoding ascii
+          "whoami $(whoami) sessionname $env:SESSIONNAME" | Out-File $f -Append -Encoding ascii
+          try { Add-Type -AssemblyName System.Windows.Forms; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "primary screen $($b.Width)x$($b.Height)" | Out-File $f -Append -Encoding ascii } catch { "screen query failed: $($_.Exception.Message)" | Out-File $f -Append -Encoding ascii }
+          try { "choco " + (Get-Command choco -ErrorAction Stop).Source | Out-File $f -Append -Encoding ascii } catch { 'choco missing' | Out-File $f -Append -Encoding ascii }
+          Get-Content $f
+
+      - name: Download CC0 RAW test samples from raw.pixls.us (TEST ONLY, never shipped, sha256 pinned)
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'rawtest'; New-Item -ItemType Directory -Force -Path $d | Out-Null
+          New-Item -ItemType Directory -Force -Path 'darkroom\evidence' | Out-Null
+          $items = @(
+            @('cr2', 'https://raw.pixls.us/data/Canon//Canon%20PowerShot%20S2%20IS/IMG_1107.CR2', '445764716df165a1facd37c01d67ede44ca49671ed1a6112dd8ff7426324c757'),
+            @('crw', 'https://raw.pixls.us/data/Canon/A570%20IS/CRW_2554.CRW', '674c11f81cdfba54d4680c0e3a4c8882cc4db49f4224d0452fb78f773b67a9b4'),
+            @('orf', 'https://raw.pixls.us/data/OLYMPUS%20IMAGING%20CORP./SP550UZ/PA030017.ORF', '05f49918e1b1894c3abd2b5451b356f7a00adb1c8568abc5babff33fcade1bb2'),
+            @('pef', 'https://raw.pixls.us/data/PENTAX/PENTAX%20K-r/IMGP4424.PEF', 'dd0d7b76d89039995d253adddcfb44d131414fad2179610d9ea4d8d4bb876b7b'),
+            @('dng', 'https://raw.pixls.us/data/PENTAX/PENTAX%20K-r/IMGP4425.DNG', 'adc5c155341543e2e5c6de9c0ce87c86cc4629fe90a0f6e68fdf685dcd531b64'),
+            @('nef', 'https://raw.pixls.us/data/NIKON%20CORPORATION/NIKON%20D2X/_ABA4604.NEF', '4d4b89f85bdfef233ef9b8aa7ecfeb609874ab592cb44e777f5b36814df5883c')
+          )
+          $log = 'darkroom\evidence\raw-download.txt'; $bad = 0
+          foreach ($i in $items) {
+            $f = Join-Path $d ('sample_' + $i[0] + '.' + $i[0]); $ok = $false
+            for ($try = 1; $try -le 3 -and -not $ok; $try++) {
+              try { Invoke-WebRequest -Uri $i[1] -OutFile $f -UseBasicParsing -TimeoutSec 120; $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(); if ($h -eq $i[2]) { $ok = $true } else { "hash mismatch $($i[0]) try $try got $h" | Out-File $log -Append -Encoding ascii } } catch { "download error $($i[0]) try ${try}: $($_.Exception.Message)" | Out-File $log -Append -Encoding ascii }
+            }
+            if ($ok) { "ok $($i[0]) $($i[1]) $($i[2]) bytes $((Get-Item $f).Length)" | Out-File $log -Append -Encoding ascii } else { $bad++; Remove-Item $f -ErrorAction SilentlyContinue }
+          }
+          "RAW_DIR=$d bad=$bad" | Out-File $log -Append -Encoding ascii
+          "DARKROOM_TEST_RAW_DIR=$d" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
+          Get-Content $log
+
+      - name: Darkroom Windows qualification (supervised 32 min budget; install Python 3.13, pip pins, engine tests, GUI smoke, PyInstaller, EXE smoke, GUI flows)
+        timeout-minutes: 82
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ci-stage3-supervisor.ps1" -BudgetMinutes 76 -ScriptPath ".\ci-darkroom-run.ps1" -EvidenceDir ".\darkroom\evidence" -ForwardEvidenceDir
+          exit $LASTEXITCODE
+
+      - name: Portable single-file exe (PyInstaller one-file build + smoke from an empty folder; never fails the job, status JSON is the truth)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 22
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ci-portable.ps1" -Evidence ".\darkroom\evidence"
+          exit 0
+
+      - name: Retain dist identity (ci-retain-dist.ps1, never fails the job)
+        if: always()
+        timeout-minutes: 8
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ci-retain-dist.ps1"
+          exit 0
+
+      - name: Installer smoke (optional)
+        if: always() && (inputs.run_installer_smoke || github.event_name == 'push')
+        timeout-minutes: 12
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ci-installer-smoke.ps1"
+          exit $LASTEXITCODE
+
+      - name: Upload installer setup exe (about 80 MB, 3-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkroom-installer
+          path: installer-out/ElmohamdyDarkroom-Setup-*.exe
+          retention-days: 3
+          if-no-files-found: warn
+
+      - name: Upload portable single-file exe (3-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkroom-portable
+          path: portable-out/Darkroom-Portable-r258.exe
+          retention-days: 3
+          if-no-files-found: warn
+
+      # Small artifacts only: evidence folder + exe + identity files. The 100 MB dist zip stays on the runner (artifact storage is 500 MB).
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkroom-evidence
+          path: darkroom/evidence
+          retention-days: 3
+          if-no-files-found: warn
+
+      - name: Upload retained identity files and exe (not the zip)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkroom-retained
+          path: |
+            retained/IDENTITY.txt
+            retained/EXE-SHA256.txt
+            retained/ElmohamdyDarkroom.exe
+          retention-days: 3
+          if-no-files-found: warn
