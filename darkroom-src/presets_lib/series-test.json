@@ -1,0 +1,124 @@
+{
+ "series": "Darkroom Test Presets",
+ "presets": [
+  {
+   "name": "Cinematic Teal Orange",
+   "settings": {
+    "Exposure2012": 0.1,
+    "Contrast2012": 12,
+    "Highlights2012": -28,
+    "Shadows2012": 14,
+    "Whites2012": -8,
+    "Blacks2012": -2,
+    "Vibrance": 5,
+    "Saturation": -3,
+    "ToneCurvePV2012": [
+     0,
+     5,
+     64,
+     58,
+     192,
+     196,
+     255,
+     251
+    ],
+    "ColorGradeShadowHue": 200,
+    "ColorGradeShadowSat": 14,
+    "ColorGradeHighlightHue": 38,
+    "ColorGradeHighlightSat": 9,
+    "ColorGradeBlending": 55
+   }
+  },
+  {
+   "name": "Nature Soft Green",
+   "settings": {
+    "Exposure2012": 0.12,
+    "Contrast2012": 8,
+    "Highlights2012": -22,
+    "Shadows2012": 18,
+    "Vibrance": 14,
+    "Saturation": -2,
+    "HueAdjustmentGreen": -8,
+    "SaturationAdjustmentGreen": 10,
+    "LuminanceAdjustmentGreen": 6
+   }
+  },
+  {
+   "name": "Model Warm Skin Glow",
+   "settings": {
+    "Temperature": 5900,
+    "Tint": 3,
+    "Exposure2012": 0.15,
+    "Contrast2012": -6,
+    "Highlights2012": -20,
+    "Shadows2012": 12,
+    "Vibrance": 6,
+    "SaturationAdjustmentOrange": -4,
+    "LuminanceAdjustmentOrange": 8,
+    "Clarity2012": -8
+   }
+  },
+  {
+   "name": "Pro B&W Classic",
+   "settings": {
+    "ConvertToGrayscale": true,
+    "Exposure2012": 0.04,
+    "Contrast2012": 16,
+    "Highlights2012": -36,
+    "Shadows2012": 14,
+    "Whites2012": -8,
+    "Blacks2012": -6,
+    "GrayMixerRed": 10,
+    "GrayMixerOrange": 12,
+    "GrayMixerYellow": 4,
+    "GrayMixerGreen": -6,
+    "GrayMixerBlue": -10,
+    "ToneCurvePV2012": [
+     0,
+     4,
+     255,
+     251
+    ]
+   }
+  },
+  {
+   "name": "Pro B&W Soft",
+   "settings": {
+    "ConvertToGrayscale": true,
+    "Exposure2012": 0.08,
+    "Contrast2012": -8,
+    "Highlights2012": -24,
+    "Shadows2012": 22,
+    "Blacks2012": 6,
+    "GrayMixerRed": 6,
+    "GrayMixerOrange": 8,
+    "GrayMixerGreen": -2,
+    "GrayMixerBlue": -4,
+    "ToneCurvePV2012": [
+     0,
+     10,
+     255,
+     246
+    ]
+   }
+  },
+  {
+   "name": "Pro B&W Rich",
+   "settings": {
+    "ConvertToGrayscale": true,
+    "Exposure2012": -0.04,
+    "Contrast2012": 30,
+    "Highlights2012": -40,
+    "Shadows2012": 8,
+    "Whites2012": -10,
+    "Blacks2012": -14,
+    "Clarity2012": 16,
+    "GrayMixerRed": 16,
+    "GrayMixerOrange": 14,
+    "GrayMixerYellow": 8,
+    "GrayMixerGreen": -12,
+    "GrayMixerBlue": -16
+   }
+  }
+ ]
+}
