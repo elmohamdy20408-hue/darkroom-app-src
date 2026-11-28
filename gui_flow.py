@@ -44,8 +44,8 @@ for tag in 'abcdefg':
     if os.path.exists(p + '.darkroom.json'): os.remove(p + '.darkroom.json')
     imgs[tag] = p
 sliders = json.load(open(os.path.join(refs, 'sliders.json')))
-# r271: expected values = the SHIPPED Pro series 'Cinematic Teal Orange' (series-4-cinematic.json), not the retired Cinema Teal reference
-teal = {'Exposure2012': 0.08, 'Contrast2012': 14, 'Highlights2012': -35, 'Shadows2012': 16, 'Whites2012': -10, 'Blacks2012': -3, 'Vibrance': 4, 'Saturation': -4}
+# r271: expected values = the SHIPPED Pro series 'Cinematic Teal Orange' (series-test.json), not the retired Cinema Teal reference
+teal = {'Exposure2012': 0.10, 'Contrast2012': 12, 'Highlights2012': -28, 'Shadows2012': 14, 'Whites2012': -8, 'Blacks2012': -2, 'Vibrance': 5, 'Saturation': -3}
 def esc(s): return re.sub(r'([+^%~(){}\[\]])', r'{\1}', s)
 def fmt_raw(v, scale):      # same formatting as app _SliderRow._fmt
     raw = int(round(v / scale)); x = raw * scale

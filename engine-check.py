@@ -37,7 +37,9 @@ try:
 except Exception:
     res['bad_values_tolerated'] = False
 try:
-    s, raw, fmt = lrpreset.parse_preset(os.path.join('qa', 'lrpreset-r244', 'corpus', '009-moody-blue.xmp'))
+    xp = os.path.join(tempfile.mkdtemp(), 'selfmade-test.xmp')
+    open(xp, 'w', encoding='utf-8').write('<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Exposure2012="+0.30" crs:Contrast2012="+12" crs:Saturation="-6" crs:Highlights2012="-20"/></rdf:RDF></x:xmpmeta>')
+    s, raw, fmt = lrpreset.parse_preset(xp)
     out = lrrender.render(img, s)
     res['preset_render'] = (out.size == img.size)
 except Exception:
