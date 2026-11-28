@@ -1,0 +1,73 @@
+{
+ "series": "Reel Looks",
+ "library": "reel-teal-amber",
+ "sources": [
+  "original: built from the study agent's reel numbers (shadows hue 180, highlights hue 38, about -0.7 EV, crushed blacks, peak luma about 65 percent); strengths tuned on the owner's two wedding photos"
+ ],
+ "presets": [
+  {
+   "name": "Teal Amber Low-key",
+   "settings": {
+    "Exposure2012": -0.7,
+    "Contrast2012": 14,
+    "Highlights2012": -25,
+    "Shadows2012": 0,
+    "Whites2012": -10,
+    "Blacks2012": -40,
+    "Vibrance": -6,
+    "Saturation": -6,
+    "ToneCurvePV2012": [
+     0,
+     0,
+     64,
+     58,
+     192,
+     184,
+     255,
+     234
+    ],
+    "ColorGradeShadowHue": 180,
+    "ColorGradeShadowSat": 80,
+    "ColorGradeHighlightHue": 38,
+    "ColorGradeHighlightSat": 55,
+    "ColorGradeBlending": 60,
+    "SaturationAdjustmentOrange": 6,
+    "SaturationAdjustmentGreen": -20,
+    "HueAdjustmentGreen": 60,
+    "SaturationAdjustmentAqua": 20,
+    "SaturationAdjustmentBlue": -10,
+    "HueAdjustmentAqua": 10
+   }
+  },
+  {
+   "name": "Teal Amber Low-key Soft",
+   "settings": {
+    "Exposure2012": -0.3,
+    "Contrast2012": 6,
+    "Highlights2012": -12,
+    "Shadows2012": 0,
+    "Whites2012": 0,
+    "Blacks2012": -20,
+    "Vibrance": -2,
+    "Saturation": -2,
+    "ToneCurvePV2012": [
+     0,
+     0,
+     64,
+     58,
+     192,
+     192,
+     255,
+     252
+    ],
+    "ColorGradeShadowHue": 180,
+    "ColorGradeShadowSat": 15,
+    "ColorGradeHighlightHue": 38,
+    "ColorGradeHighlightSat": 12,
+    "ColorGradeBlending": 55,
+    "SaturationAdjustmentGreen": -12,
+    "SaturationAdjustmentAqua": 4
+   }
+  }
+ ]
+}

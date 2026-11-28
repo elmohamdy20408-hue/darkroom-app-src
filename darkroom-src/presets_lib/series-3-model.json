@@ -1,0 +1,249 @@
+{
+ "series": "Pro Model",
+ "presets": [
+  {
+   "name": "Model Beauty Clean",
+   "settings": {
+    "Exposure2012": 0.15,
+    "Contrast2012": 4,
+    "Highlights2012": -40,
+    "Shadows2012": 20,
+    "Whites2012": -12,
+    "Blacks2012": -3,
+    "Vibrance": 4,
+    "Saturation": -4,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "Clarity2012": -8,
+    "SaturationAdjustmentOrange": -8,
+    "WhiteBalance": "Custom",
+    "HueAdjustmentOrange": 2,
+    "HueAdjustmentYellow": -3,
+    "Temperature": 6900,
+    "ColorGradeHighlightHue": 15,
+    "ColorGradeHighlightSat": 22,
+    "Tint": 12,
+    "ColorGradeBlending": 70,
+    "ColorGradeShadowHue": 30,
+    "ColorGradeShadowSat": 8
+   }
+  },
+  {
+   "name": "Model Editorial Matte",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 4,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": 0,
+    "Vibrance": 5,
+    "Saturation": -10,
+    "ToneCurvePV2012": [
+     0,
+     20,
+     255,
+     244
+    ],
+    "WhiteBalance": "Custom",
+    "HueAdjustmentOrange": 2,
+    "HueAdjustmentYellow": -3,
+    "Temperature": 6900,
+    "SaturationAdjustmentOrange": -8,
+    "ColorGradeHighlightHue": 15,
+    "ColorGradeHighlightSat": 22,
+    "Tint": 12,
+    "ColorGradeBlending": 70,
+    "ColorGradeShadowHue": 30,
+    "ColorGradeShadowSat": 8
+   }
+  },
+  {
+   "name": "Model Studio Bright",
+   "settings": {
+    "Exposure2012": 0.22,
+    "Contrast2012": 6,
+    "Highlights2012": -48,
+    "Shadows2012": 24,
+    "Whites2012": -16,
+    "Blacks2012": -3,
+    "Vibrance": 5,
+    "Saturation": -5,
+    "ToneCurvePV2012": [
+     0,
+     5,
+     255,
+     250
+    ],
+    "WhiteBalance": "Custom",
+    "HueAdjustmentOrange": 2,
+    "HueAdjustmentYellow": -3,
+    "Temperature": 6900,
+    "SaturationAdjustmentOrange": -12,
+    "ColorGradeHighlightHue": 15,
+    "ColorGradeHighlightSat": 22,
+    "Tint": 12,
+    "ColorGradeBlending": 70,
+    "ColorGradeShadowHue": 30,
+    "ColorGradeShadowSat": 8
+   }
+  },
+  {
+   "name": "Model High Key Soft",
+   "settings": {
+    "Exposure2012": 0.25,
+    "Contrast2012": -8,
+    "Highlights2012": -55,
+    "Shadows2012": 26,
+    "Whites2012": -22,
+    "Blacks2012": -3,
+    "Vibrance": 5,
+    "Saturation": -8,
+    "ToneCurvePV2012": [
+     0,
+     12,
+     255,
+     247
+    ],
+    "Clarity2012": -12,
+    "WhiteBalance": "Custom",
+    "HueAdjustmentOrange": 2,
+    "HueAdjustmentYellow": -3,
+    "Temperature": 6900,
+    "SaturationAdjustmentOrange": -8,
+    "ColorGradeHighlightHue": 15,
+    "ColorGradeHighlightSat": 22,
+    "Tint": 12,
+    "ColorGradeBlending": 70,
+    "ColorGradeShadowHue": 30,
+    "ColorGradeShadowSat": 8
+   }
+  },
+  {
+   "name": "Model Warm Skin Glow",
+   "settings": {
+    "Exposure2012": 0.12,
+    "Contrast2012": 8,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -3,
+    "Vibrance": 5,
+    "Saturation": -4,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "Temperature": 6900,
+    "Clarity2012": -6,
+    "SaturationAdjustmentYellow": -14,
+    "SaturationAdjustmentOrange": -8,
+    "LuminanceAdjustmentOrange": 6,
+    "WhiteBalance": "Custom",
+    "HueAdjustmentOrange": 2,
+    "HueAdjustmentYellow": -3,
+    "ColorGradeHighlightHue": 15,
+    "ColorGradeHighlightSat": 22,
+    "Tint": 12,
+    "ColorGradeBlending": 70,
+    "ColorGradeShadowHue": 30,
+    "ColorGradeShadowSat": 8
+   }
+  },
+  {
+   "name": "Model Fashion Contrast",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 14,
+    "Highlights2012": -40,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -10,
+    "Vibrance": 5,
+    "Saturation": -12,
+    "ToneCurvePV2012": [
+     0,
+     0,
+     64,
+     53,
+     192,
+     200,
+     255,
+     251
+    ],
+    "WhiteBalance": "Custom",
+    "HueAdjustmentOrange": 2,
+    "HueAdjustmentYellow": -3,
+    "Temperature": 6900,
+    "SaturationAdjustmentOrange": -12,
+    "ColorGradeHighlightHue": 15,
+    "ColorGradeHighlightSat": 22,
+    "Tint": 12,
+    "ColorGradeBlending": 70,
+    "ColorGradeShadowHue": 30,
+    "ColorGradeShadowSat": 8,
+    "SaturationAdjustmentRed": -6
+   }
+  },
+  {
+   "name": "Model Cool Fashion",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 12,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -3,
+    "Vibrance": 5,
+    "Saturation": -8,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "Temperature": 6350,
+    "ColorGradeShadowHue": 215,
+    "ColorGradeShadowSat": 8,
+    "SaturationAdjustmentOrange": -2
+   }
+  },
+  {
+   "name": "Model Natural Skin",
+   "settings": {
+    "Exposure2012": 0.06,
+    "Contrast2012": 6,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -3,
+    "Vibrance": 4,
+    "Saturation": -2,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "SaturationAdjustmentYellow": -8,
+    "WhiteBalance": "Custom",
+    "HueAdjustmentOrange": 2,
+    "HueAdjustmentYellow": -3,
+    "Temperature": 6900,
+    "SaturationAdjustmentOrange": -8,
+    "ColorGradeHighlightHue": 15,
+    "ColorGradeHighlightSat": 22,
+    "Tint": 12,
+    "ColorGradeBlending": 70,
+    "ColorGradeShadowHue": 30,
+    "ColorGradeShadowSat": 8
+   }
+  }
+ ]
+}

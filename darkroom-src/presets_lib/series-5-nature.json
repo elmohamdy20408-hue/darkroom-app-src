@@ -1,0 +1,196 @@
+{
+ "series": "Pro Nature",
+ "presets": [
+  {
+   "name": "Nature Soft Green",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 8,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -3,
+    "Vibrance": 6,
+    "Saturation": -3,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "SaturationAdjustmentGreen": -14,
+    "HueAdjustmentGreen": -12,
+    "LuminanceAdjustmentGreen": -4
+   }
+  },
+  {
+   "name": "Nature Deep Green",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 14,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -8,
+    "Vibrance": 8,
+    "Saturation": -3,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "SaturationAdjustmentGreen": -10,
+    "HueAdjustmentGreen": -14,
+    "LuminanceAdjustmentGreen": -14
+   }
+  },
+  {
+   "name": "Nature Golden Hour",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 10,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -3,
+    "Vibrance": 5,
+    "Saturation": -3,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "Temperature": 6950,
+    "SaturationAdjustmentYellow": -12,
+    "SaturationAdjustmentGreen": -14,
+    "HueAdjustmentGreen": -14,
+    "WhiteBalance": "Custom",
+    "HueAdjustmentOrange": 2,
+    "HueAdjustmentYellow": -3,
+    "SaturationAdjustmentOrange": -8,
+    "ColorGradeHighlightHue": 15,
+    "ColorGradeHighlightSat": 17,
+    "Tint": 12,
+    "ColorGradeBlending": 70,
+    "ColorGradeShadowHue": 30,
+    "ColorGradeShadowSat": 8
+   }
+  },
+  {
+   "name": "Nature Clear Sky",
+   "settings": {
+    "Exposure2012": -0.05,
+    "Contrast2012": 12,
+    "Highlights2012": -50,
+    "Shadows2012": 16,
+    "Whites2012": -24,
+    "Blacks2012": -3,
+    "Vibrance": 8,
+    "Saturation": -3,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "Dehaze": 6,
+    "SaturationAdjustmentBlue": -4,
+    "LuminanceAdjustmentBlue": -12,
+    "SaturationAdjustmentAqua": -6,
+    "SaturationAdjustmentGreen": -12,
+    "HueAdjustmentGreen": -10
+   }
+  },
+  {
+   "name": "Nature Autumn Warm",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 10,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -3,
+    "Vibrance": 5,
+    "Saturation": -4,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "Temperature": 6850,
+    "HueAdjustmentGreen": -24,
+    "SaturationAdjustmentGreen": -18,
+    "SaturationAdjustmentYellow": -10
+   }
+  },
+  {
+   "name": "Nature Misty Morning",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": -4,
+    "Highlights2012": -45,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": 6,
+    "Vibrance": 5,
+    "Saturation": -12,
+    "ToneCurvePV2012": [
+     0,
+     16,
+     255,
+     246
+    ],
+    "Dehaze": -6,
+    "ColorGradeShadowHue": 200,
+    "ColorGradeShadowSat": 6
+   }
+  },
+  {
+   "name": "Nature Natural Pop",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 10,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -3,
+    "Vibrance": 10,
+    "Saturation": -2,
+    "ToneCurvePV2012": [
+     0,
+     3,
+     255,
+     251
+    ],
+    "SaturationAdjustmentGreen": -14,
+    "HueAdjustmentGreen": -10
+   }
+  },
+  {
+   "name": "Nature Muted Earth",
+   "settings": {
+    "Exposure2012": 0.08,
+    "Contrast2012": 8,
+    "Highlights2012": -35,
+    "Shadows2012": 16,
+    "Whites2012": -10,
+    "Blacks2012": -3,
+    "Vibrance": 5,
+    "Saturation": -14,
+    "ToneCurvePV2012": [
+     0,
+     10,
+     255,
+     248
+    ],
+    "SaturationAdjustmentGreen": -12,
+    "HueAdjustmentGreen": -12,
+    "ColorGradeShadowHue": 40,
+    "ColorGradeShadowSat": 7
+   }
+  }
+ ]
+}
