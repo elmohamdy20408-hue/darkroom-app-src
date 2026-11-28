@@ -1,0 +1,79 @@
+"""Entry point for development runs and the Windows packaged build.
+
+Optional QA hooks (inert unless a DARKROOM_SMOKE_* env var is set; added by Windows QA lane):
+  DARKROOM_SMOKE_OPEN=<image>   open this photo ~2.5s after the window shows
+  DARKROOM_SMOKE_SIZE=WxH       resize main window
+  DARKROOM_SMOKE_EXPORT=<file>  render with current settings and save full-res
+  DARKROOM_SMOKE_STATUS=<json>  write what happened
+  DARKROOM_SMOKE_QUIT_AFTER=<s> quit event loop after N seconds (exit 0)
+"""
+import json, os, sys, traceback
+from pathlib import Path
+
+# Running from a PyInstaller bundle: presets land beside the exe.
+if getattr(sys, "frozen", False):
+    base = Path(sys._MEIPASS)
+else:
+    base = Path(__file__).resolve().parent
+sys.path.insert(0, str(base))
+
+from darkroom.gui.app import main
+
+
+def _smoke_main():
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+    from darkroom.gui import app as A
+    from darkroom import lrrender
+    try:
+        import scipy.ndimage as _nd, scipy as _sp
+        _blur = "scipy " + _sp.__version__
+    except ImportError:
+        _blur = "PIL fallback (scipy missing)"
+    status = {"blur_backend": _blur, "frozen": bool(getattr(sys, "frozen", False)), "python": sys.version.split()[0],
+              "presets_dir": str(A.PRESETS_DIR), "presets_dir_exists": A.PRESETS_DIR.is_dir(), "steps": []}
+    qa = QApplication(sys.argv)
+    qa.setStyleSheet(A.QSS)
+    w = A.MainWindow()
+    size = os.environ.get("DARKROOM_SMOKE_SIZE")
+    if size:
+        ww, hh = (int(x) for x in size.lower().split("x")); w.resize(ww, hh)
+    w.show()
+
+    def write():
+        p = os.environ.get("DARKROOM_SMOKE_STATUS")
+        if p:
+            Path(p).write_text(json.dumps(status, indent=2), encoding="utf-8")
+
+    def step():
+        try:
+            img = os.environ.get("DARKROOM_SMOKE_OPEN")
+            if img:
+                w.open_image(img); status["steps"].append("opened " + os.path.basename(img))
+                status["source_size"] = [w.source.width, w.source.height]
+            out = os.environ.get("DARKROOM_SMOKE_EXPORT")
+            if out and w.source is not None:
+                s = w.effective_settings()
+                r = lrrender.render(w.source, s) if s else w.source
+                r.save(out, quality=95) if out.lower().endswith((".jpg", ".jpeg")) else r.save(out)
+                status["export"] = {"path": out, "size": [r.width, r.height], "bytes": os.path.getsize(out)}
+                status["steps"].append("exported")
+            status["window"] = [w.width(), w.height()]
+            status["ok"] = True
+        except Exception:
+            status["ok"] = False; status["error"] = traceback.format_exc()
+        write()
+
+    QTimer.singleShot(2500, step)
+    q = float(os.environ.get("DARKROOM_SMOKE_QUIT_AFTER", "0") or 0)
+    if q:
+        QTimer.singleShot(int(q * 1000), qa.quit)
+    rc = qa.exec()
+    return 3 if status.get("ok") is False else rc
+
+
+if __name__ == "__main__":
+    if any(k.startswith("DARKROOM_SMOKE_") for k in os.environ):
+        raise SystemExit(_smoke_main())
+    raise SystemExit(main())
+
