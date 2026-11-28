@@ -96,7 +96,7 @@ try {
     if ($got -ne $m.h) { throw "AI model $($m.n) hash mismatch or download failed: $got" }
   }
   # lensfun database (CC BY-SA 3.0): rebuilt from the public lensfun git, not stored in this repo
-  $lfDir = Join-Path $env:RUNNER_TEMP 'lensfun'; & git clone --depth 1 https://github.com/lensfun/lensfun $lfDir 2>&1 | Out-Null
+  $lfDir = Join-Path $env:RUNNER_TEMP 'lensfun'; $ep0 = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; & git clone -q --depth 1 https://github.com/lensfun/lensfun $lfDir 2>&1 | Out-Null; $ErrorActionPreference = $ep0
   $lfCommit = (& git -C $lfDir rev-parse HEAD).Trim(); New-Item -ItemType Directory -Force -Path (Join-Path $Src 'darkroom\data') | Out-Null
   & $Python (Join-Path $Src 'tools\build_lensdb.py') (Join-Path $lfDir 'data\db') (Join-Path $Src 'darkroom\data\lensfun-db.json.gz') $lfCommit
   $status.steps.lensfun = @{commit=$lfCommit; rc=$LASTEXITCODE}; Save-Status
