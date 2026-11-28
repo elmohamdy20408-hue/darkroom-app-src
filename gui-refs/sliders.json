@@ -1,0 +1,79 @@
+[
+ {
+  "label": "Exposure",
+  "field": "Exposure2012",
+  "lo": -300,
+  "hi": 300,
+  "scale": 0.01
+ },
+ {
+  "label": "Contrast",
+  "field": "Contrast2012",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Highlights",
+  "field": "Highlights2012",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Shadows",
+  "field": "Shadows2012",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Whites",
+  "field": "Whites2012",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Blacks",
+  "field": "Blacks2012",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Texture",
+  "field": "Texture",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Clarity",
+  "field": "Clarity2012",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Dehaze",
+  "field": "Dehaze",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Vibrance",
+  "field": "Vibrance",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ },
+ {
+  "label": "Saturation",
+  "field": "Saturation",
+  "lo": -100,
+  "hi": 100,
+  "scale": 1.0
+ }
+]
