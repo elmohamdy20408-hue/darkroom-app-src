@@ -17,3 +17,4 @@ mac arm64 retry 1
 mac arm64 retry 2
 mac arm64 multi-runner 1
 mac arm64 multi-runner 1
+mac arm64 multi-runner 1
