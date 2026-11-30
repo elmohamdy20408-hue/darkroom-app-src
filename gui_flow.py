@@ -46,6 +46,10 @@ for tag in 'abcdefg':
 sliders = json.load(open(os.path.join(refs, 'sliders.json')))
 # r271: expected values = the SHIPPED Pro series 'Cinematic Teal Orange' (series-test.json), not the retired Cinema Teal reference
 teal = {'Exposure2012': 0.10, 'Contrast2012': 12, 'Highlights2012': -28, 'Shadows2012': 14, 'Whites2012': -8, 'Blacks2012': -2, 'Vibrance': 5, 'Saturation': -3}
+_s4 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'darkroom-src', 'presets_lib', 'series-4-cinematic.json')   # r276: when the encrypted bundle supplies the real Pro series, the expected values come from its file
+if os.path.isfile(_s4):
+    import json as _j4
+    teal = next((p['settings'] for p in _j4.load(open(_s4, encoding='utf-8'))['presets'] if p['name'] == 'Cinematic Teal Orange'), teal)
 def esc(s): return re.sub(r'([+^%~(){}\[\]])', r'{\1}', s)
 def fmt_raw(v, scale):      # same formatting as app _SliderRow._fmt
     raw = int(round(v / scale)); x = raw * scale
