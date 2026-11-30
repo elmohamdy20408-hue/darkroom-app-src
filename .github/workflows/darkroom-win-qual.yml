@@ -43,7 +43,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check pyzipper | Out-Null
           $pd = Join-Path $env:RUNNER_TEMP 'portraits'
-          python ci-bundle.py dec 1-hAhCI5MgWYX4fDZ_p6q_HtAaVefw4tw . $pd
+          python ci-bundle.py dec 138apiM5Ls5JX6k63vy7lFPU_ol60jUE0 . $pd
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "DARKROOM_PORTRAIT_DIR=$pd" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
 
