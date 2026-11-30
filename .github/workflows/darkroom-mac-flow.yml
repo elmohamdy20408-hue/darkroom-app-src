@@ -67,7 +67,7 @@ jobs:
           python3 macflow.py evidence/from-source > evidence/macflow.out.txt 2>&1; echo "macflow rc=$?" | tee -a $E
           tail -c 1500 evidence/macflow.out.txt | tee -a $E
           cd darkroom-src
-          python3 -m PyInstaller --noconfirm --windowed --name Darkroom --distpath ../dist --workpath ../build --add-data "presets_lib:presets_lib" --add-data "darkroom/models:darkroom/models" --add-data "darkroom/data:darkroom/data" --collect-all onnxruntime run_darkroom.py > ../evidence/pyinstaller.txt 2>&1; echo "pyinstaller rc=$?" | tee -a ../$E
+          python3 -m PyInstaller --noconfirm --windowed --name Darkroom --distpath ../dist --workpath ../build --add-data "presets_lib:presets_lib" --add-data "darkroom/assets:darkroom/assets" --add-data "darkroom/models:darkroom/models" --add-data "darkroom/data:darkroom/data" --collect-all onnxruntime run_darkroom.py > ../evidence/pyinstaller.txt 2>&1; echo "pyinstaller rc=$?" | tee -a ../$E
           cd ..
           if [ -x dist/Darkroom.app/Contents/MacOS/Darkroom ]; then
             mkdir -p evidence/frozen
