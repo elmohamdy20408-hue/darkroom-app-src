@@ -175,7 +175,7 @@ try {
     # r279: colour-engine v2 controls with real keyboard/mouse (grading, calibration, dehaze, clarity, vibrance, look profile, HSL bands). Own evidence dir, bounded 2100 s (r279 run 1: 900 s stopped after 16 controls). Failure is recorded and does not stop the other flows.
     $env:DARKROOM_FLOW_MODE = 'r279'
     $R279Ev = Join-Path $Evidence 'r279-flow'
-    if ($OnlyR279) { $env:DARKROOM_FLOW_SKIP_PREFIX = 'r279-slider-,r279-grading-shadow-wheel'; $cap279 = 2700 } else { $cap279 = 2100 }
+    if ($OnlyR279) { $env:DARKROOM_FLOW_SKIP_PREFIX = 'r279-slider-,r279-grading-shadow-wheel,r279-grading-blending-balance,r279-look-profile,r279-texture'; $cap279 = 1800 } else { $cap279 = 2100 }
     $rc279 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R279Ev, (Join-Path $Root 'gui-refs')) $cap279 'gui-flow-r279'
     Remove-Item Env:\DARKROOM_FLOW_SKIP_PREFIX -ErrorAction SilentlyContinue
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
