@@ -127,6 +127,14 @@ class _PanelSlider(QSlider):
         self.setValue(0)  # valueChanged -> panel _on_slide -> settingsChanged
         super().mouseDoubleClickEvent(e)
 
+    def keyPressEvent(self, e):  # noqa: N802 (Qt override)
+        # keyboard reset for a focused slider (double-click needs a fast second click that not every mouse/driver delivers): 0 or Delete -> neutral 0
+        if e.key() in (Qt.Key_0, Qt.Key_Delete) and not (e.modifiers() & (Qt.ControlModifier | Qt.AltModifier)):
+            self.setValue(0)
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
 
 def _wrap(slider: QSlider) -> QWidget:
     """Slider + its numeric readout in one row."""
