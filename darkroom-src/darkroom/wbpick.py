@@ -20,22 +20,30 @@ def solve(rgb, temp_range=TEMP_RANGE, tint_range=TINT_RANGE):
         raise ValueError("sample too dark")
     if max(r, g, b) >= 0.985:
         raise ValueError("sample is clipped (pick a neutral that is not blown out)")
-    ref = lrrender._kelvin_to_rgb(6500)
-    ts = np.arange(temp_range[0], temp_range[1] + 1, 10.0)
-    best = None
-    for t in ts:
-        m = ref / np.maximum(lrrender._kelvin_to_rgb(t), 1e-3)
-        m = m / max(float(m[1]), 1e-6)
-        d = r * m[0] - b * m[2]
-        if best is None or abs(d) < best[0]:
-            best = (abs(d), t, m)
-    _, temp, m = best
-    rr, gg, bb = r * m[0], g * m[1], b * m[2]
-    shift = (gg - rr) / 1.5 if False else (gg - (rr + bb) / 2.0) / 1.5   # tint: R,B += s/2 ; G -= s
-    tint = float(np.clip(shift / 0.05 * 150.0, *tint_range))
-    s = tint / 150.0 * 0.05
-    out = np.array([rr + s / 2, gg - s, bb + s / 2])
-    return float(temp), tint, float(out.max() - out.min())
+    # r279: the sliders now use the Bradford/linear-light model (colorlab.wb_matrix), so solve against that same
+    # matrix: search (temp, tint) for the pair that leaves the sampled colour with equal linear R, G, B.
+    from . import colorlab
+    lin = colorlab.srgb_to_lin(np.array([r, g, b], np.float32))
+
+    def spread(T, ti):
+        o = colorlab.wb_matrix(T, ti) @ lin
+        return float(abs(o[0] - o[1]) + abs(o[2] - o[1])) / max(float(o[1]), 1e-6)
+
+    best = (1e9, 6500.0, 0.0)
+    for T in np.arange(temp_range[0], temp_range[1] + 1, 100.0):
+        for ti in np.arange(tint_range[0], tint_range[1] + 1, 6.0):
+            e = spread(T, ti)
+            if e < best[0]:
+                best = (e, float(T), float(ti))
+    e, T0, t0 = best
+    for step_T, step_t in ((50.0, 3.0), (10.0, 1.0), (2.0, 0.2)):
+        for T in np.arange(max(temp_range[0], T0 - 2 * step_T * 5), min(temp_range[1], T0 + 2 * step_T * 5) + 1e-6, step_T):
+            for ti in np.arange(max(tint_range[0], t0 - 10 * step_t), min(tint_range[1], t0 + 10 * step_t) + 1e-6, step_t):
+                e2 = spread(T, ti)
+                if e2 < e:
+                    e, T0, t0 = e2, float(T), float(ti)
+    o = colorlab.lin_to_srgb(np.clip(colorlab.wb_matrix(T0, t0) @ lin, 0, None))
+    return float(T0), float(t0), float(o.max() - o.min())
 
 
 def sample(img, x, y, radius=3):
