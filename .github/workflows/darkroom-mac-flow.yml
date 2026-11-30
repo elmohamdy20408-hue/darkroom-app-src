@@ -42,7 +42,7 @@ jobs:
           DR_KEY: ${{ secrets.DR_KEY }}
         run: |
           python3 -m pip install --disable-pip-version-check pyzipper > /dev/null
-          python3 ci-bundle.py dec 1Iel5cVdJdiVPpuyAzKrAAFOuHRzAPCtG . "$RUNNER_TEMP/portraits"
+          python3 ci-bundle.py dec 10rLNaWzu2r2x16qWUghzivy5zd5xoN_Z . "$RUNNER_TEMP/portraits"
           echo "DARKROOM_PORTRAIT_DIR=$RUNNER_TEMP/portraits" >> $GITHUB_ENV
       - name: Build, drive from source (macflow.py), run the built app with the smoke hooks (each step records its own result)
         shell: bash
@@ -79,6 +79,7 @@ jobs:
             (cd dist && ditto -c -k --keepParent Darkroom.app ../Darkroom-mac-${{ matrix.arch }}.zip) 2>&1 | tee -a $E
             cp README-mac.txt evidence/ 2>/dev/null || true
             ls -la Darkroom-mac-${{ matrix.arch }}.zip | tee -a $E
+            shasum -a 256 Darkroom-mac-${{ matrix.arch }}.zip | tee -a $E
           fi
       - name: Seal everything photo or library derived (evidence and app) with the bundle key
         if: always()
