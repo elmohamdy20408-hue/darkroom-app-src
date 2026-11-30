@@ -1,0 +1,64 @@
+# Darkroom colour reference (Linux, free tier). One commit to .github/trigger/colorref.txt = one run, no retries.
+# Runs the colour engine tests, renders old (v1) vs new (v2) engine on the private portraits, and renders the same files with darktable's default pipeline as a neutral reference. Output is sealed with the bundle key.
+name: darkroom-colorref
+on:
+  push:
+    branches: [main]
+    paths: ['.github/trigger/colorref.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: darkroom-colorref
+  cancel-in-progress: false
+jobs:
+  colorref:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install darktable (apt) and python deps
+        shell: bash
+        run: |
+          mkdir -p evidence
+          { sudo apt-get update -y && sudo apt-get install -y --no-install-recommends darktable; } > evidence/apt.txt 2>&1; echo "apt rc=$?" | tee evidence/status.txt
+          python3 -m pip install --disable-pip-version-check numpy==2.2.6 pillow scipy pyzipper > evidence/pip.txt 2>&1; echo "pip rc=$?" | tee -a evidence/status.txt
+          darktable-cli --version 2>&1 | head -3 | tee -a evidence/status.txt
+      - name: Open the encrypted private bundle
+        shell: bash
+        env:
+          DR_KEY: ${{ secrets.DR_KEY }}
+        run: |
+          python3 ci-bundle.py dec 17t16LewQiGIBUl-D2cmrfF67Tn5kFtFQ . "$RUNNER_TEMP/portraits"
+      - name: Colour engine tests, then old vs new render with darktable reference
+        shell: bash
+        run: |
+          export QT_QPA_PLATFORM=offscreen
+          ( cd darkroom-src && python3 qa/tests/colorlab_test.py > ../evidence/colorlab_test.txt 2>&1; echo "colorlab_test rc=$?" | tee -a ../evidence/status.txt; tail -n 2 ../evidence/colorlab_test.txt | tee -a ../evidence/status.txt )
+          python3 colorref.py "$RUNNER_TEMP/portraits" evidence/ref > evidence/colorref.out.txt 2>&1; echo "colorref rc=$?" | tee -a evidence/status.txt; tail -c 800 evidence/colorref.out.txt | tee -a evidence/status.txt
+      - name: Seal everything photo derived
+        if: always()
+        shell: bash
+        env:
+          DR_KEY: ${{ secrets.DR_KEY }}
+        run: |
+          mkdir -p pub-ev; cp evidence/*.txt pub-ev/ 2>/dev/null || true
+          python3 ci-bundle.py enc sealed-colorref.zip evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: darkroom-colorref-status
+          path: pub-ev
+          retention-days: 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: darkroom-colorref-sealed
+          path: sealed-colorref.zip
+          if-no-files-found: ignore
+          retention-days: 2
