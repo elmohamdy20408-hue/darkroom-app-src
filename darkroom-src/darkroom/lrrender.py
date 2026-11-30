@@ -59,6 +59,7 @@ IMPLEMENTED_FIELDS = frozenset({
     # Batch 2 (own implementation): levels
     "LevelsBlack", "LevelsWhite", "LevelsGamma",
 })
+# (ColorEngine is a string switch, not a numeric field: it never scales with Amount)
 
 _HUE_CENTERS = {"Red": 0, "Orange": 30, "Yellow": 60, "Green": 120,
                 "Aqua": 180, "Blue": 240, "Purple": 275, "Magenta": 315}
@@ -135,6 +136,13 @@ def _kelvin_to_rgb(k):
     return m / max(float(m[1]), 1e-6)  # keep green at 1
 
 
+COLOR_ENGINE_DEFAULT = "v2"   # r279: linear/OKLab colour tools (darkroom.colorlab); "v1" = old gamma-space maths
+
+
+def _v2(s):
+    return str(s.get("ColorEngine", COLOR_ENGINE_DEFAULT)).lower() != "v1"
+
+
 def _gate(s, key):
     """Panel enable flags: absent means enabled; present and falsy disables the panel."""
     v = s.get(key)
@@ -161,6 +169,9 @@ def _white_balance(c, s):
     tint = _g(s, "Tint", 0)
     if temp == 6500 and tint == 0:
         return c
+    if _v2(s):
+        from . import colorlab
+        return colorlab.white_balance_v2(c, temp, tint)
     # corrective gains: neutral at 6500K, higher temp = warmer (LR direction)
     ref = _kelvin_to_rgb(6500)
     m = ref / np.maximum(_kelvin_to_rgb(temp), 1e-3)
@@ -267,7 +278,11 @@ def _tone_curve(c, s):
             arr = None
         if arr is not None and len(arr) >= 2:
             arr = arr[np.argsort(arr[:, 0])]
-            c = (np.interp(np.clip(c, 0, 1) * 255.0, arr[:, 0], arr[:, 1]) / 255.0).astype(np.float32)
+            if _v2(s):
+                from . import colorlab
+                c = colorlab.apply_lut(c, colorlab.pchip_lut(arr))
+            else:
+                c = (np.interp(np.clip(c, 0, 1) * 255.0, arr[:, 0], arr[:, 1]) / 255.0).astype(np.float32)
     for key in ("ToneCurvePV2012Red", "ToneCurvePV2012Green", "ToneCurvePV2012Blue"):
         ch = {"ToneCurvePV2012Red": 0, "ToneCurvePV2012Green": 1, "ToneCurvePV2012Blue": 2}[key]
         pts = s.get(key)
@@ -278,7 +293,11 @@ def _tone_curve(c, s):
                 arr = None
             if arr is not None and len(arr) >= 2:
                 arr = arr[np.argsort(arr[:, 0])]
-                c[..., ch] = (np.interp(np.clip(c[..., ch], 0, 1) * 255.0, arr[:, 0], arr[:, 1]) / 255.0).astype(np.float32)
+                if _v2(s):
+                    from . import colorlab
+                    c[..., ch] = colorlab.apply_lut(c[..., ch], colorlab.pchip_lut(arr))
+                else:
+                    c[..., ch] = (np.interp(np.clip(c[..., ch], 0, 1) * 255.0, arr[:, 0], arr[:, 1]) / 255.0).astype(np.float32)
     return c
 
 
@@ -345,6 +364,9 @@ def _hsl(c, s):
               if _g(s, f"{k}Adjustment{col}", 0) != 0]
     if not active:
         return c
+    if _v2(s):
+        from . import colorlab
+        return colorlab.hsl_v2(c, s, _g)
     h, s_, v = _rgb_to_hsv(np.clip(c, 0, 1))
     dh = np.zeros(h.shape, dtype=np.float32)
     ds = np.zeros(h.shape, dtype=np.float32)
@@ -386,6 +408,9 @@ def _grade_wheel(c, y, hue, sat, lum, weight, strength=0.4):
 
 
 def _color_grading(c, s):
+    if _v2(s):
+        from . import colorlab
+        return colorlab.grading_v2(c, s, _g)
     y = _luma(np.clip(c, 0, 1))[..., 0]
     blend = _g(s, "ColorGradeBlending", 50) / 100.0
     w_s = np.clip(1 - y * (1.6 + blend), 0, 1)
@@ -431,6 +456,12 @@ def _large_blur(y, radius):
 
 
 def _local_contrast(c, s):
+    if _v2(s):
+        from . import colorlab
+        tex, cla = _g(s, "Texture"), _g(s, "Clarity2012", _g(s, "Clarity", 0))
+        c = colorlab.local_contrast_v2(c, tex, cla, _blur, _large_blur)
+        deh = _g(s, "Dehaze")
+        return colorlab.dehaze_v2(c, deh, _blur) if deh else c
     y = _luma(np.clip(c, 0, 1))
     tex = _g(s, "Texture")
     if tex:
@@ -454,6 +485,9 @@ def _vibrance_sat(c, s):
     sat = _g(s, "Saturation")
     if not vib and not sat:
         return c
+    if _v2(s):
+        from . import colorlab
+        return colorlab.vibrance_sat_v2(c, vib, sat)
     h2, sv, v2 = _rgb_to_hsv(np.clip(c, 0, 1))
     gain = np.ones_like(sv)
     if vib:
@@ -617,6 +651,9 @@ def _vignette(c, s):
 
 
 def _calibration(c, s):
+    if _v2(s):
+        from . import colorlab
+        return colorlab.calibration_v2(c, s, _g)
     applied = False
     out = c.copy()
     for ch, base in ((0, "Red"), (1, "Green"), (2, "Blue")):
@@ -756,6 +793,9 @@ def render(image: Image.Image, settings: dict, amount: float | None = None,
         from . import lenscorr
         c = lenscorr.apply_array(c, s)   # full-frame, before crop and every other edit
     c = _crop(c, s)
+    if s.get("CameraProfile") and _v2(s):
+        from . import colorlab
+        c = colorlab.camera_profile_v2(c, s.get("CameraProfile"))
     c = _white_balance(c, s)
     c = _basic_tone(c, s)
     if HIGHLIGHT_PROTECT_DEFAULT if highlight_protect is None else highlight_protect:
