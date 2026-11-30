@@ -1764,7 +1764,10 @@ def _hsl_case(band, idx, key, name, expect, md):
     def apply():
         s = reveal(lambda: _r279_slider_row(band, idx), f'{band} {name} slider'); safe_click(s, f'{band} {name} slider'); time.sleep(.5); send_keys(key); time.sleep(.5); return dict(key=key)
     def reset():
-        s = _r279_slider_row(band, idx); r = s.rectangle(); mouse.double_click(coords=((r.left + r.right) // 2, (r.top + r.bottom) // 2)); time.sleep(.6)
+        # r279c: double-click reset did not register under the runner (value only paged by one step), so drag the handle back to the centre (= 0) with the real mouse
+        s = _r279_slider_row(band, idx); r = s.rectangle(); cy = (r.top + r.bottom) // 2; cx = (r.left + r.right) // 2
+        hx = r.left + 8 if key in ('{HOME}',) else r.right - 8
+        mouse.press(coords=(hx, cy)); time.sleep(.3); mouse.move(coords=((hx + cx) // 2, cy)); time.sleep(.3); mouse.move(coords=(cx, cy)); time.sleep(.3); mouse.release(coords=(cx, cy)); time.sleep(.8)
     return _r279_check(f'hsl-{band}-{name}', apply, reset, expect, md)
 for _band, _idx, _key, _nm, _exp, _md in [('Red', 1, '{HOME}', 'sat-min', None, 0.3), ('Green', 1, '{END}', 'sat-max', None, 0.2), ('Blue', 2, '{HOME}', 'lum-min', None, 0.2), ('Orange', 0, '{END}', 'hue-max', None, 0.1), ('Yellow', 1, '{HOME}', 'sat-min', None, 0.1)]:
     step(f'r279-hsl-{_band.lower()}-{_nm}', _hsl_case(_band, _idx, _key, _nm, _exp, _md), 'real-keyboard', isolate=True)
