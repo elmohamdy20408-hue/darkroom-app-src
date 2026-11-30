@@ -87,6 +87,22 @@ SLIDERS = [
     ("Midtones sat", "ColorGradeMidtoneSat", 0, 100, 1.0),
     ("Highlights hue", "ColorGradeHighlightHue", 0, 360, 1.0),
     ("Highlights sat", "ColorGradeHighlightSat", 0, 100, 1.0),
+    # r279 colour plan: full 3-way grading + global wheel, blending/balance, calibration
+    ("Shadows lum", "ColorGradeShadowLum", -100, 100, 1.0),
+    ("Midtones lum", "ColorGradeMidtoneLum", -100, 100, 1.0),
+    ("Highlights lum", "ColorGradeHighlightLum", -100, 100, 1.0),
+    ("Global hue", "ColorGradeGlobalHue", 0, 360, 1.0),
+    ("Global sat", "ColorGradeGlobalSat", 0, 100, 1.0),
+    ("Global lum", "ColorGradeGlobalLum", -100, 100, 1.0),
+    ("Grade blending (50 = default)", "GradeBlendShift", -50, 50, 1.0),
+    ("Grade balance", "SplitToningBalance", -100, 100, 1.0),
+    ("Calib shadows tint", "ShadowsTint", -100, 100, 1.0),
+    ("Calib red hue", "RedHue", -100, 100, 1.0),
+    ("Calib red sat", "RedSaturation", -100, 100, 1.0),
+    ("Calib green hue", "GreenHue", -100, 100, 1.0),
+    ("Calib green sat", "GreenSaturation", -100, 100, 1.0),
+    ("Calib blue hue", "BlueHue", -100, 100, 1.0),
+    ("Calib blue sat", "BlueSaturation", -100, 100, 1.0),
 ]
 
 PREVIEW_MAX = 1600
@@ -265,6 +281,21 @@ UI_STRINGS = {
     "Midtones sat": ("Midtones sat", "تشبع الوسط"),
     "Highlights hue": ("Highlights hue", "لون الإضاءات"),
     "Highlights sat": ("Highlights sat", "تشبع الإضاءات"),
+    "Shadows lum": ("Shadows lum", "سطوع الظلال"),
+    "Midtones lum": ("Midtones lum", "سطوع الوسط"),
+    "Highlights lum": ("Highlights lum", "سطوع الإضاءات"),
+    "Global hue": ("Global hue", "اللون العام"),
+    "Global sat": ("Global sat", "التشبع العام"),
+    "Global lum": ("Global lum", "السطوع العام"),
+    "Grade blending (50 = default)": ("Grade blending (50 = default)", "دمج التدرج (50 = الافتراضي)"),
+    "Grade balance": ("Grade balance", "توازن التدرج"),
+    "Calib shadows tint": ("Calib shadows tint", "معايرة: صبغة الظلال"),
+    "Calib red hue": ("Calib red hue", "معايرة: لون الأحمر"),
+    "Calib red sat": ("Calib red sat", "معايرة: تشبع الأحمر"),
+    "Calib green hue": ("Calib green hue", "معايرة: لون الأخضر"),
+    "Calib green sat": ("Calib green sat", "معايرة: تشبع الأخضر"),
+    "Calib blue hue": ("Calib blue hue", "معايرة: لون الأزرق"),
+    "Calib blue sat": ("Calib blue sat", "معايرة: تشبع الأزرق"),
     "local_gradient": ("Gradient", "تدرج"),
     "local_brush": ("Brush", "فرشاة"),
     "local_spot": ("Spot", "بقعة"),
@@ -810,6 +841,7 @@ class MainWindow(QMainWindow):
         "shadows": ("S H A D O W S", "ظلال"),
         "tone_curve": ("T O N E   C U R V E", "منحنى الدرجات"),
         "curve_editor": ("C U R V E   E D I T O R", "محرر المنحنى"),
+        "look_profile": ("L O O K   P R O F I L E", "ملف الإطار اللوني"),
         "crop": ("C R O P", "اقتصاص"),
         "auto": ("A U T O", "تلقائي"),
         "local": ("L O C A L", "موضعي"),
@@ -1091,6 +1123,19 @@ class MainWindow(QMainWindow):
             self.rows[field] = row
             bl.addWidget(row)
         rv.addWidget(_collapsible(basic, True))
+
+        # r279: camera-style looks (our own, not manufacturer profiles)
+        from ..colorlab import profile_names
+        prof_box = QGroupBox("L O O K   P R O F I L E")
+        self._register_titled_group("look_profile", prof_box)
+        pbl = QVBoxLayout(prof_box)
+        self.profile_combo = QComboBox()
+        self.profile_combo.setObjectName("profile_combo")
+        for _pn in profile_names():
+            self.profile_combo.addItem(_pn, "" if _pn == "Neutral" else _pn)
+        self.profile_combo.currentIndexChanged.connect(self._profile_changed)
+        pbl.addWidget(self.profile_combo)
+        rv.addWidget(_collapsible(prof_box, True))
 
         # HSL / Color Mixer / B&W (stage 2 panel wired into the Develop panel)
         hslg = QGroupBox("C O L O R   M I X E R")
@@ -1560,6 +1605,9 @@ class MainWindow(QMainWindow):
                 s[row.field] = v
             else:
                 s.pop(row.field, None)
+        gb = s.pop("GradeBlendShift", None)
+        if gb:
+            s["ColorGradeBlending"] = 50 + gb
         ts = s.pop("TempShift", None)
         if (ts is not None or s.get("Tint")
                 or str(s.get("WhiteBalance", "")).lower() == "custom"):
@@ -1587,8 +1635,13 @@ class MainWindow(QMainWindow):
     def _sync_sliders_from(self, settings: dict):
         self._panel_sync = True
         try:
+            if getattr(self, "profile_combo", None) is not None:
+                _ix = self.profile_combo.findData(settings.get("CameraProfile") or "")
+                self.profile_combo.setCurrentIndex(max(_ix, 0))
             for row in self.rows.values():
-                if row.field == "TempShift":
+                if row.field == "GradeBlendShift":
+                    row.set_engine_value(float(settings.get("ColorGradeBlending", 50)) - 50)
+                elif row.field == "TempShift":
                     wbc = str(settings.get("WhiteBalance", "")).lower() == "custom"
                     row.set_engine_value(float(settings.get("Temperature", 6500)) - 6500 if wbc else 0)
                 else:
@@ -1768,6 +1821,19 @@ class MainWindow(QMainWindow):
         if self.source is None or getattr(self, "_panel_sync", False):
             return
         self._render()
+
+    def _profile_changed(self, _i):
+        if getattr(self, "_panel_sync", False):
+            return
+        name = self.profile_combo.currentData() or ""
+        if (self.base_settings.get("CameraProfile") or "") == name:
+            return
+        self._push_undo()
+        if name:
+            self.base_settings["CameraProfile"] = name
+        else:
+            self.base_settings.pop("CameraProfile", None)
+        self._render_soon()
 
     def _hsl_changed(self, _vals):
         self._panel_commit(self.hsl_panel, ui_tr("hist_hsl", self.lang),
