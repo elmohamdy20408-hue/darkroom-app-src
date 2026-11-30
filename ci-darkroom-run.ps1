@@ -101,7 +101,7 @@ try {
   & $Python (Join-Path $Src 'tools\build_lensdb.py') (Join-Path $lfDir 'data\db') (Join-Path $Src 'darkroom\data\lensfun-db.json.gz') $lfCommit
   $status.steps.lensfun = @{commit=$lfCommit; rc=$LASTEXITCODE}; Save-Status
   if ($LASTEXITCODE -ne 0) { throw "lensfun db build rc=$LASTEXITCODE" }
-  $env:DARKROOM_NO_SHADOWS = '1'
+  if (-not (Test-Path (Join-Path $Src 'darkroom\assets\shadows\*.png'))) { $env:DARKROOM_NO_SHADOWS = '1' }   # r276: shadows steps run when the encrypted bundle supplied the PNGs
   & $Python -m pip freeze | Set-Content (Join-Path $Evidence 'pip-freeze.txt')
   $impPy = Join-Path $Evidence 'import-check.py'
   Set-Content -LiteralPath $impPy -Value 'import PySide6.QtWidgets, numpy, PIL, PyInstaller, scipy.ndimage' -Encoding ASCII
