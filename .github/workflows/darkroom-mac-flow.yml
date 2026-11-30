@@ -36,6 +36,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Open the encrypted private bundle (ciphertext from Drive, key from an Actions secret)
+        shell: bash
+        env:
+          DR_KEY: ${{ secrets.DR_KEY }}
+        run: |
+          python3 -m pip install --disable-pip-version-check pyzipper > /dev/null
+          python3 ci-bundle.py dec 1-hAhCI5MgWYX4fDZ_p6q_HtAaVefw4tw . "$RUNNER_TEMP/portraits"
+          echo "DARKROOM_PORTRAIT_DIR=$RUNNER_TEMP/portraits" >> $GITHUB_ENV
       - name: Build, drive from source (macflow.py), run the built app with the smoke hooks (each step records its own result)
         shell: bash
         run: |
@@ -56,7 +64,7 @@ jobs:
             python3 qa/tests/gui_ai_test.py > ../evidence/gui_ai_test.cocoa.txt 2>&1; echo "gui_ai_test(cocoa) rc=$?" | tee -a ../$E; tail -n 2 ../evidence/gui_ai_test.cocoa.txt | tee -a ../$E
             for T in ai_edge_test gui_library_test gui_lens_test lenscorr_test wbpick_test cull_test gui_view_test library_cache_test shadows_test clipfix_test; do python3 qa/tests/$T.py > ../evidence/$T.cocoa.txt 2>&1; echo "$T(cocoa) rc=$?" | tee -a ../$E; tail -n 1 ../evidence/$T.cocoa.txt | tee -a ../$E; done )
           unset QT_QPA_PLATFORM
-          DARKROOM_PORTRAIT_DIR="$PWD/portraits-optional" python3 macflow.py evidence/from-source > evidence/macflow.out.txt 2>&1; echo "macflow rc=$?" | tee -a $E
+          python3 macflow.py evidence/from-source > evidence/macflow.out.txt 2>&1; echo "macflow rc=$?" | tee -a $E
           tail -c 1500 evidence/macflow.out.txt | tee -a $E
           cd darkroom-src
           python3 -m PyInstaller --noconfirm --windowed --name Darkroom --distpath ../dist --workpath ../build --add-data "presets_lib:presets_lib" --add-data "darkroom/models:darkroom/models" --add-data "darkroom/data:darkroom/data" --collect-all onnxruntime run_darkroom.py > ../evidence/pyinstaller.txt 2>&1; echo "pyinstaller rc=$?" | tee -a ../$E
@@ -72,16 +80,24 @@ jobs:
             cp README-mac.txt evidence/ 2>/dev/null || true
             ls -la Darkroom-mac-${{ matrix.arch }}.zip | tee -a $E
           fi
+      - name: Seal everything photo or library derived (evidence and app) with the bundle key
+        if: always()
+        shell: bash
+        env:
+          DR_KEY: ${{ secrets.DR_KEY }}
+        run: |
+          mkdir -p pub-ev; cp evidence/*.txt evidence/*.json pub-ev/ 2>/dev/null || true
+          python3 ci-bundle.py enc sealed-mac-${{ matrix.arch }}.zip evidence Darkroom-mac-${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: darkroom-mac-flow-evidence-${{ matrix.arch }}
-          path: evidence
+          name: darkroom-mac-flow-status-${{ matrix.arch }}
+          path: pub-ev
           retention-days: 2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: darkroom-mac-flow-app-${{ matrix.arch }}
-          path: Darkroom-mac-${{ matrix.arch }}.zip
+          name: darkroom-mac-flow-sealed-${{ matrix.arch }}
+          path: sealed-mac-${{ matrix.arch }}.zip
           if-no-files-found: ignore
           retention-days: 2
