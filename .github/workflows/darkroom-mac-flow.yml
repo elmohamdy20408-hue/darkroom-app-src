@@ -1,8 +1,5 @@
-# Darkroom macOS FLOW probe on GitHub Actions (free tier, private repo). One commit to .github/trigger/mac-flow.txt = one run, no retries.
-# Cost: macOS runners (macos-latest arm64 and macos-15-intel, both listed at $0.062 per minute at https://docs.github.com/en/billing/reference/actions-runner-pricing) against the account's included usage (no payment method, no paid overage). TWO jobs (matrix arm64 + x86_64), each capped at 20 minutes (max 40 min = about $2.5), about 5 min each expected (about $0.6).
-# r273: also runs the masks and AI select GUI tests natively on Cocoa (source, synthetic chart) and checks the .app bundle contains the models + onnxruntime.
-# Reports what a macOS VM (not a real Mac) does: open a photo, apply a preset, export, window screenshot, optional portraits (not in this repo), and that the Windows-only shortcut button is not shown. The frozen .app is only driven for open photo + export.
-name: darkroom-mac-flow
+# Darkroom macOS arm64 build on GitHub Actions free runners (public repo, no secrets, no personal photos). One commit to .github/trigger/mac-flow.txt = one run. Tries several Apple Silicon runner labels in parallel; any one that is available produces the package.
+name: darkroom-mac-arm64
 
 on:
   push:
@@ -14,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: darkroom-mac-flow
+  group: darkroom-mac-arm64
   cancel-in-progress: false
 
 jobs:
@@ -23,7 +20,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          - runner: macos-14
+            arch: arm64
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-26
             arch: arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
@@ -34,18 +35,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Open the encrypted private bundle (ciphertext from Drive, key from an Actions secret)
-        shell: bash
-        env:
-          DR_KEY: ${{ secrets.DR_KEY }}
-        run: |
-          python3 -m pip install --disable-pip-version-check pyzipper > /dev/null
-          python3 ci-bundle.py dec 1dXGAYEXeCXb8GFwq7lrU9uert8eXNGJX . "$RUNNER_TEMP/portraits"
-          echo "DARKROOM_PORTRAIT_DIR=$RUNNER_TEMP/portraits" >> $GITHUB_ENV
       - name: Build, drive from source (macflow.py), run the built app with the smoke hooks (each step records its own result)
         shell: bash
         run: |
-          mkdir -p evidence; E=evidence/mac-flow-status-${{ matrix.arch }}.txt
+          mkdir -p evidence; E=evidence/mac-flow-status-${{ matrix.runner }}.txt
           { echo "head $GITHUB_SHA"; uname -m; sw_vers; python3 --version; } | tee $E
           python3 -m pip install --disable-pip-version-check -r darkroom-src/requirements.txt > evidence/pip-install.txt 2>&1; echo "pip-install rc=$?" | tee -a $E
           mkdir -p darkroom-src/darkroom/models; M=darkroom-src/darkroom/models
@@ -74,29 +67,18 @@ jobs:
             cat evidence/frozen/frozen-status.json 2>&1 | tee -a $E
             shasum -a 256 dist/Darkroom.app/Contents/MacOS/Darkroom | tee -a $E
             { echo "bundle models:"; find dist/Darkroom.app -name '*.onnx' -exec ls -l {} \; ; echo "bundle onnxruntime libs:"; find dist/Darkroom.app -iname '*onnxruntime*' | head -5; echo "bundle shadow pngs (expect 53):"; find dist/Darkroom.app -path '*assets/shadows*' -name '*.png' | wc -l; echo "bundle lens db:"; find dist/Darkroom.app -name 'lensfun-db.json.gz' -exec ls -l {} \; ; } 2>&1 | tee -a $E
-            (cd dist && ditto -c -k --keepParent Darkroom.app ../Darkroom-mac-${{ matrix.arch }}.zip) 2>&1 | tee -a $E
+            (cd dist && ditto -c -k --keepParent Darkroom.app ../Darkroom-mac-arm64.zip) 2>&1 | tee -a $E
             cp README-mac.txt evidence/ 2>/dev/null || true
-            ls -la Darkroom-mac-${{ matrix.arch }}.zip | tee -a $E
-            shasum -a 256 Darkroom-mac-${{ matrix.arch }}.zip | tee -a $E
+            ls -la Darkroom-mac-arm64.zip | tee -a $E
+            shasum -a 256 Darkroom-mac-arm64.zip | tee -a $E
           fi
-      - name: Seal everything photo or library derived (evidence and app) with the bundle key
-        if: always()
-        shell: bash
-        env:
-          DR_KEY: ${{ secrets.DR_KEY }}
-        run: |
-          mkdir -p pub-ev; cp evidence/*.txt evidence/*.json pub-ev/ 2>/dev/null || true
-          python3 ci-bundle.py enc sealed-mac-${{ matrix.arch }}.zip evidence Darkroom-mac-${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: darkroom-mac-flow-status-${{ matrix.arch }}
-          path: pub-ev
-          retention-days: 2
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: darkroom-mac-flow-sealed-${{ matrix.arch }}
-          path: sealed-mac-${{ matrix.arch }}.zip
+          name: darkroom-mac-arm64-${{ matrix.runner }}
+          path: |
+            evidence/*.txt
+            evidence/*.json
+            Darkroom-mac-arm64.zip
           if-no-files-found: ignore
-          retention-days: 2
+          retention-days: 3
