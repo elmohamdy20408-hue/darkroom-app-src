@@ -170,10 +170,10 @@ try {
     $rc274 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R274Ev, (Join-Path $Root 'gui-refs')) 600 'gui-flow-r274'
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
     $status.steps.guiFlowR274 = $rc274; Save-Status
-    # r279: colour-engine v2 controls with real keyboard/mouse (grading, calibration, dehaze, clarity, vibrance, look profile, HSL bands). Own evidence dir, bounded 900 s. Failure is recorded and does not stop the other flows.
+    # r279: colour-engine v2 controls with real keyboard/mouse (grading, calibration, dehaze, clarity, vibrance, look profile, HSL bands). Own evidence dir, bounded 2100 s (r279 run 1: 900 s stopped after 16 controls). Failure is recorded and does not stop the other flows.
     $env:DARKROOM_FLOW_MODE = 'r279'
     $R279Ev = Join-Path $Evidence 'r279-flow'
-    $rc279 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R279Ev, (Join-Path $Root 'gui-refs')) 900 'gui-flow-r279'
+    $rc279 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R279Ev, (Join-Path $Root 'gui-refs')) 2100 'gui-flow-r279'
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
     $status.steps.guiFlowR279 = $rc279; Save-Status
     # r261: apply-every-preset check INSIDE the built exe (same code path as a click), on a JPG and an RGBA PNG; strided order and a time budget so it stays bounded. Result: per-preset CSV + summary.json (applied/total).
