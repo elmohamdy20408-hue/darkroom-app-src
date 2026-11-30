@@ -292,6 +292,10 @@ def step(name, fn, kind, isolate=False):
     if _ONLY and name not in _ONLY: return None
     if name.startswith('masks-') and MODE != 'masks': return None
     if name.startswith('r274') and MODE != 'r274': return None
+    if name.startswith('r279') and MODE != 'r279': return None
+    if MODE == 'r279':
+        if not (name.startswith('r279') or name in LOCAL_MODE_PRELUDE): return None
+        return _step_run(name, fn, kind, isolate)
     if MODE == 'r274':
         if not (name.startswith('r274') or name in LOCAL_MODE_PRELUDE): return None
         return _step_run(name, fn, kind, isolate)
@@ -1647,6 +1651,112 @@ def r275_shadow():
     return dict(canvas_mean_plain=round(m0, 1), with_002=round(m1, 1), opacity_home=round(m2, 1), opacity_end=round(m3, 1), none_row=round(m4, 1), claim='real click on a shadow thumbnail row, real Home/End keys on the opacity slider, real click on No shadow; canvas pixels and the sidecar read back')
 if os.environ.get('DARKROOM_NO_SHADOWS') != '1': step('r274s-shadow-pick-sliders-sidecar', r275_shadow, 'real-mouse', isolate=True)
 step('r274-clean-close', lambda: dict(note='flow ends; clean close handled by the harness'), 'verify', isolate=True)
+
+if MODE == 'r279':   # the shared sliders.json only lists the 11 legacy rows; r279 adds the rows it drives (all exist in the English UI)
+    _have = {x['label'] for x in sliders}; sliders.extend([x for x in [{'label': 'Temp (K shift)', 'field': 'TempShift', 'lo': -3000, 'hi': 3000, 'scale': 10.0}, {'label': 'Tint', 'field': 'Tint', 'lo': -150, 'hi': 150, 'scale': 1.0}, {'label': 'Shadows hue', 'field': 'ColorGradeShadowHue', 'lo': 0, 'hi': 360, 'scale': 1.0}, {'label': 'Shadows sat', 'field': 'ColorGradeShadowSat', 'lo': 0, 'hi': 100, 'scale': 1.0}, {'label': 'Highlights hue', 'field': 'ColorGradeHighlightHue', 'lo': 0, 'hi': 360, 'scale': 1.0}, {'label': 'Highlights sat', 'field': 'ColorGradeHighlightSat', 'lo': 0, 'hi': 100, 'scale': 1.0}, {'label': 'Shadows lum', 'field': 'ColorGradeShadowLum', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Midtones lum', 'field': 'ColorGradeMidtoneLum', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Highlights lum', 'field': 'ColorGradeHighlightLum', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Global hue', 'field': 'ColorGradeGlobalHue', 'lo': 0, 'hi': 360, 'scale': 1.0}, {'label': 'Global sat', 'field': 'ColorGradeGlobalSat', 'lo': 0, 'hi': 100, 'scale': 1.0}, {'label': 'Global lum', 'field': 'ColorGradeGlobalLum', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Grade blending (50 = default)', 'field': 'GradeBlendShift', 'lo': -50, 'hi': 50, 'scale': 1.0}, {'label': 'Grade balance', 'field': 'SplitToningBalance', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Calib shadows tint', 'field': 'ShadowsTint', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Calib red hue', 'field': 'RedHue', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Calib red sat', 'field': 'RedSaturation', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Calib green hue', 'field': 'GreenHue', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Calib green sat', 'field': 'GreenSaturation', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Calib blue hue', 'field': 'BlueHue', 'lo': -100, 'hi': 100, 'scale': 1.0}, {'label': 'Calib blue sat', 'field': 'BlueSaturation', 'lo': -100, 'hi': 100, 'scale': 1.0}] if x['label'] not in _have])
+# ---- r279: colour-engine v2 controls with REAL input on the built exe. Mode 'r279' only. Each step: set the control (real keyboard value box / real click + real keys on a panel slider / real click on the combo),
+# read the canvas back from the screen, assert the direction that control must move the picture, reset, assert the picture returns. Nothing is retried. Written without a Windows run behind it.
+def _r279_arr(ir, wr):
+    import numpy as np
+    a = np.asarray(win.capture_as_image().convert('RGB')).astype(float)
+    x0, y0, x1, y1 = [int(round(v)) for v in ir]
+    return a[y0 - wr.top + 3:y1 - wr.top - 3, x0 - wr.left + 3:x1 - wr.left - 3]
+def _r279_stats(a):
+    import numpy as np
+    l = a @ np.array([.2126, .7152, .0722])
+    return dict(R=float(a[..., 0].mean()), G=float(a[..., 1].mean()), B=float(a[..., 2].mean()), L=float(l.mean()), Lstd=float(l.std()), chroma=float((abs(a[..., 0] - a[..., 1]) + abs(a[..., 1] - a[..., 2])).mean() / 2))
+def _r279_diff(a, b):
+    import numpy as np
+    h = min(a.shape[0], b.shape[0]); w = min(a.shape[1], b.shape[1]); return float(np.abs(a[:h, :w] - b[:h, :w]).mean())
+def _r279_save(tag, a):
+    from PIL import Image
+    import numpy as np
+    Image.fromarray(a.clip(0, 255).astype('uint8')).save(os.path.join(ev, 'aa-r279-' + tag + '.png'))
+_R279 = {}
+def _r279_geom(path):
+    from PIL import Image
+    from dialog_pick import fit_image_rect
+    cv = [c for c in win.descendants(control_type='Group') if (c.element_info.automation_id or '').endswith('QStackedWidget.CanvasWidget')]
+    assert len(cv) == 1, f'CanvasWidget group count {len(cv)}'
+    cr = cv[0].rectangle(); iw, ih = Image.open(path).size; return fit_image_rect((cr.left, cr.top, cr.right, cr.bottom), iw, ih)
+def _r279_base(path):
+    wr = win.rectangle(); ir = _r279_geom(path); time.sleep(1.0); a = _r279_arr(ir, wr); _R279.update(path=path, ir=ir, base=a, st=_r279_stats(a)); _r279_save('base', a); return a
+def _r279_slider_row(label, ctl_index):
+    """HSL grid: the band label Text and its 3 sliders (Hue, Saturation, Luminance) share a row."""
+    labs = [t for t in win.descendants(control_type='Text') if t.window_text() == label and 'HslPanel' in (t.element_info.automation_id or '') and t.rectangle().right - t.rectangle().left > 4]
+    assert len(labs) >= 1, f'no HSL band label {label}'
+    lt = labs[0].rectangle().top
+    sl = [c for c in win.descendants(control_type='Slider') if 'HslPanel' in (c.element_info.automation_id or '') and abs(c.rectangle().top - lt) <= 5 and (c.rectangle().right - c.rectangle().left) > 20]
+    sl = sorted(sl, key=lambda c: c.rectangle().left); assert len(sl) >= 3, f'{label}: {len(sl)} sliders on the row'
+    return sl[ctl_index]
+def _r279_check(name, apply_fn, reset_fn, expect, min_diff=0.6):
+    def run():
+        wr = win.rectangle(); ir = _R279['ir']; a0 = _R279['base']; s0 = _R279['st']
+        info = apply_fn(); time.sleep(1.8); a1 = _r279_arr(ir, wr); s1 = _r279_stats(a1); d = _r279_diff(a0, a1); _r279_save(re.sub('[^A-Za-z0-9]', '_', name) + '-after', a1); shot('r279-' + re.sub('[^A-Za-z0-9]', '_', name))
+        assert d >= min_diff, f'{name}: canvas barely changed (mean abs diff {d:.2f} < {min_diff})'
+        msg = expect(s0, s1) if expect else None
+        assert not msg, f'{name}: {msg}; before {s0}; after {s1}'
+        reset_fn(); time.sleep(1.8); a2 = _r279_arr(ir, wr); back = _r279_diff(a0, a2)
+        assert back < max(0.8, 0.25 * d), f'{name}: reset did not restore the picture (diff to base {back:.2f}, change was {d:.2f})'
+        return dict(diff_vs_base=round(d, 2), diff_after_reset=round(back, 2), before={k: round(v, 1) for k, v in s0.items()}, after={k: round(v, 1) for k, v in s1.items()}, **(info if isinstance(info, dict) else {}))
+    return run
+step('r279-open-chart', lambda: open_checked(imgs['g'], 'g-r279'), 'real-keyboard', isolate=True)
+step('r279-basic-baseline', lambda: dict(stats=_r279_stats(_r279_base(imgs['g'])), claim='canvas stats of the unedited chart'), 'verify', isolate=True)
+def _typed_reset(label): return lambda: typed(label, '0')
+def _up(k, m): return lambda s0, s1: None if s1[k] - s0[k] >= m else f'{k} did not rise by {m}'
+def _down(k, m): return lambda s0, s1: None if s0[k] - s1[k] >= m else f'{k} did not fall by {m}'
+for _lab, _val, _exp, _md in [
+    ('Dehaze', '+60', None, 0.6), ('Clarity', '+60', None, 0.4), ('Texture', '+60', None, 0.3),
+    ('Vibrance', '+70', _up('chroma', 0.3), 0.3), ('Saturation', '-100', _down('chroma', 5.0), 2.0),
+    ('Temp (K shift)', '+1500', lambda s0, s1: None if (s1['R'] - s1['B']) - (s0['R'] - s0['B']) >= 1.0 else 'warm shift did not raise R-B', 1.0),
+    ('Tint', '+80', lambda s0, s1: None if (s1['G'] - (s1['R'] + s1['B']) / 2) < (s0['G'] - (s0['R'] + s0['B']) / 2) - 0.3 else 'positive tint did not move toward magenta', 0.3),
+    ('Global sat', '+60', lambda s0, s1: None if (s1['R'] - s1['B']) - (s0['R'] - s0['B']) >= 0.3 else 'red global wheel did not raise R-B', 0.3),
+    ('Global lum', '+80', _up('L', 1.0), 1.0),
+    ('Shadows lum', '+90', _up('L', 0.5), 0.5), ('Midtones lum', '-90', _down('L', 0.5), 0.5), ('Highlights lum', '-90', _down('L', 0.3), 0.3),
+    ('Calib red hue', '+100', None, 0.4), ('Calib red sat', '+100', None, 0.3), ('Calib green hue', '+100', None, 0.4), ('Calib green sat', '+100', None, 0.3),
+    ('Calib blue hue', '+100', None, 0.4), ('Calib blue sat', '+100', None, 0.3), ('Calib shadows tint', '+100', None, 0.3)]:
+    step('r279-slider-' + re.sub('[^a-z0-9]+', '-', _lab.lower()).strip('-'), _r279_check(_lab, (lambda L=_lab, V=_val: typed(L, V)), _typed_reset(_lab), _exp, _md), 'real-keyboard', isolate=True)
+def _r279_grading():
+    def apply():
+        typed('Shadows hue', '+220'); typed('Shadows sat', '+80'); return dict(note='shadow wheel hue 220 (blue), sat 80')
+    def reset():
+        typed('Shadows sat', '0'); typed('Shadows hue', '0')
+    return _r279_check('grading-shadows-blue', apply, reset, lambda s0, s1: None if (s1['B'] - s1['R']) - (s0['B'] - s0['R']) >= 0.4 else 'blue shadow wheel did not raise B-R', 0.4)()
+step('r279-grading-shadow-wheel', _r279_grading, 'real-keyboard', isolate=True)
+def _r279_grading_bb():
+    typed('Shadows hue', '+220'); typed('Shadows sat', '+80'); time.sleep(1.8); wr = win.rectangle(); ir = _R279['ir']; a0 = _r279_arr(ir, wr)
+    typed('Grade blending (50 = default)', '-50'); time.sleep(1.8); a1 = _r279_arr(ir, wr); typed('Grade blending (50 = default)', '0'); time.sleep(1.2)
+    typed('Grade balance', '+90'); time.sleep(1.8); a2 = _r279_arr(ir, wr); typed('Grade balance', '0'); typed('Shadows sat', '0'); typed('Shadows hue', '0')
+    d1, d2 = _r279_diff(a0, a1), _r279_diff(a0, a2)
+    assert d1 > 0.15, f'blending -50 changed the picture by only {d1:.2f}'; assert d2 > 0.15, f'balance +90 changed the picture by only {d2:.2f}'
+    return dict(blend_diff=round(d1, 2), balance_diff=round(d2, 2), claim='blending and balance sliders each change the graded picture')
+step('r279-grading-blending-balance', _r279_grading_bb, 'real-keyboard', isolate=True)
+def _r279_curve_hint():
+    return dict(note='tone curve panel and point curve covered by the existing r260/local steps; per-channel curve drag proof is NOT part of this flow')
+def _r279_profile():
+    from pywinauto.keyboard import send_keys
+    def combo():
+        c = [x for x in win.descendants(control_type='ComboBox') if (x.element_info.automation_id or '').endswith('profile_combo')]
+        assert len(c) == 1, f'profile combo matches {len(c)}'; return c[0]
+    def apply():
+        c = reveal(combo, 'look profile combo'); safe_click(c, 'look profile combo'); time.sleep(.6); send_keys('{DOWN}{DOWN}{ENTER}'); time.sleep(.8)
+        txt = combo_text(combo()); assert 'Vivid' in txt, f'combo shows {txt!r}, expected Vivid'; return dict(combo=txt)
+    def reset():
+        c = combo(); safe_click(c, 'look profile combo'); time.sleep(.6); send_keys('{UP}{UP}{ENTER}'); time.sleep(.8)
+        txt = combo_text(combo()); assert 'Neutral' in txt, f'combo shows {txt!r}, expected Neutral'
+    return _r279_check('profile-vivid', apply, reset, _up('chroma', 1.0), 1.0)()
+step('r279-look-profile-vivid', _r279_profile, 'real-mouse', isolate=True)
+step('r279-hsl-tab', lambda: (safe_click([t for t in win.descendants(control_type='TabItem') if t.window_text() == 'HSL' and 'HslPanel' in (t.element_info.automation_id or '')][0], 'HSL tab'), time.sleep(.8), dict(note='HSL tab clicked'))[2], 'real-mouse', isolate=True)
+def _hsl_case(band, idx, key, name, expect, md):
+    from pywinauto.keyboard import send_keys
+    def apply():
+        s = reveal(lambda: _r279_slider_row(band, idx), f'{band} {name} slider'); safe_click(s, f'{band} {name} slider'); time.sleep(.5); send_keys(key); time.sleep(.5); return dict(key=key)
+    def reset():
+        s = _r279_slider_row(band, idx); r = s.rectangle(); mouse.double_click(coords=((r.left + r.right) // 2, (r.top + r.bottom) // 2)); time.sleep(.6)
+    return _r279_check(f'hsl-{band}-{name}', apply, reset, expect, md)
+for _band, _idx, _key, _nm, _exp, _md in [('Red', 1, '{HOME}', 'sat-min', None, 0.3), ('Green', 1, '{END}', 'sat-max', None, 0.2), ('Blue', 2, '{HOME}', 'lum-min', None, 0.2), ('Orange', 0, '{END}', 'hue-max', None, 0.1), ('Yellow', 1, '{HOME}', 'sat-min', None, 0.1)]:
+    step(f'r279-hsl-{_band.lower()}-{_nm}', _hsl_case(_band, _idx, _key, _nm, _exp, _md), 'real-keyboard', isolate=True)
+
 
 # ---- B9 (additive, local mode only): native checks for the batch-3/5/6/8 features. Linux proofs: gui_batch3/gui_layers/clone_brush/hotfolder tests. Here: real mouse/keyboard where feasible.
 # NOT covered natively: the Watch-folder directory dialog and actual folder watching (Qt directory dialog not driven), RAW open beyond the synthetic DNG, bulk preset import dialog.
