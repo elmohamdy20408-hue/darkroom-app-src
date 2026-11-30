@@ -43,12 +43,12 @@ try {
   $p.WaitForExit(); $p.Refresh(); if ($p.ExitCode -ne 0) { throw "portable pyinstaller rc=$($p.ExitCode)" }
   $built = Join-Path $Root 'dist-portable\ElmohamdyDarkroom-portable.exe'; if (-not (Test-Path $built)) { throw 'portable exe missing after build' }
   New-Item -ItemType Directory -Force -Path (Join-Path $Root 'portable-out') | Out-Null
-  $out = Join-Path $Root 'portable-out\Darkroom-Portable-r258.exe'; Copy-Item $built $out -Force
-  $st.exe = [ordered]@{name='Darkroom-Portable-r258.exe'; bytes=(Get-Item $out).Length; mb=[math]::Round((Get-Item $out).Length / 1MB, 1); sha256=(Get-FileHash $out -Algorithm SHA256).Hash.ToLower(); signed=((Get-AuthenticodeSignature $out).Status.ToString())}
+  $out = Join-Path $Root 'portable-out\Darkroom-Portable.exe'; Copy-Item $built $out -Force
+  $st.exe = [ordered]@{name='Darkroom-Portable.exe'; bytes=(Get-Item $out).Length; mb=[math]::Round((Get-Item $out).Length / 1MB, 1); sha256=(Get-FileHash $out -Algorithm SHA256).Hash.ToLower(); signed=((Get-AuthenticodeSignature $out).Status.ToString())}
   $st.buildSeconds = [int]((Get-Date) - $Start).TotalSeconds; $st.phase = 'smoke'; Save
   # run it from an EMPTY folder, nothing else beside it: proves it needs no setup and no side files
   $clean = Join-Path $env:RUNNER_TEMP 'portable-clean'; Remove-Item $clean -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force -Path $clean | Out-Null
-  $exe = Join-Path $clean 'Darkroom-Portable-r258.exe'; Copy-Item $out $exe
+  $exe = Join-Path $clean 'Darkroom-Portable.exe'; Copy-Item $out $exe
   $In = Join-Path $Evidence 'smoke-in.png'
   if (-not (Test-Path $In)) { & $py -c "from PIL import Image; import numpy as n; Image.fromarray((n.random.default_rng(1).random((240,320,3))*255).astype('uint8')).save(r'$In')" }
   $tmpBefore = @(Get-ChildItem $env:TEMP -Filter '_MEI*' -Directory -ErrorAction SilentlyContinue).Count
