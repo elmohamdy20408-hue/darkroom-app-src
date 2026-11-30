@@ -1621,6 +1621,11 @@ def _shd_sidecar():
 if os.environ.get('DARKROOM_NO_SHADOWS') != '1': step('r274s-shadow-group-expand', lambda: _expand_group('S H A D O W S'), 'uia-action', isolate=True)
 def r275_shadow():
     from pywinauto.keyboard import send_keys
+    # r277: earlier steps (cull, portraits) can leave another photo open; select chart-g in the filmstrip (real click) so the geometry below measures the chart
+    def _film_g():
+        _w = win.rectangle(); _m = [c for c in win.descendants(control_type='ListItem') if 'chart-g.png' in (c.window_text() or '') and c.rectangle().top > _w.top + 0.7 * (_w.bottom - _w.top)]
+        assert _m, 'filmstrip item chart-g.png not found'; return _m[-1]
+    safe_click(reveal(_film_g, 'filmstrip chart-g'), 'filmstrip chart-g'); time.sleep(3.0)
     canvas, ir = canvas_geometry(imgs['g']); wr = win.rectangle()
     m0 = _shd_canvas_mean(ir, wr); shot('r275-shadow-before')
     safe_click(reveal(lambda: _shd_item('002'), 'shadow 002'), 'shadow 002'); time.sleep(3.0)
