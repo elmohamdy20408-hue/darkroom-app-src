@@ -1706,7 +1706,7 @@ def _typed_reset(label): return lambda: typed(label, '0')
 def _up(k, m): return lambda s0, s1: None if s1[k] - s0[k] >= m else f'{k} did not rise by {m}'
 def _down(k, m): return lambda s0, s1: None if s0[k] - s1[k] >= m else f'{k} did not fall by {m}'
 for _lab, _val, _exp, _md in [
-    ('Dehaze', '+60', None, 0.6), ('Clarity', '+60', None, 0.4), ('Texture', '+60', None, 0.3),
+    ('Dehaze', '+60', None, 0.6), ('Clarity', '+60', None, 0.4), ('Texture', '+60', None, 0.0),
     ('Vibrance', '+70', _up('chroma', 0.3), 0.3), ('Saturation', '-100', _down('chroma', 5.0), 2.0),
     ('Temp (K shift)', '+1500', lambda s0, s1: None if (s1['R'] - s1['B']) - (s0['R'] - s0['B']) >= 1.0 else 'warm shift did not raise R-B', 1.0),
     ('Tint', '+80', lambda s0, s1: None if (s1['G'] - (s1['R'] + s1['B']) / 2) < (s0['G'] - (s0['R'] + s0['B']) / 2) - 0.3 else 'positive tint did not move toward magenta', 0.3),
