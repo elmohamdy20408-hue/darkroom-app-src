@@ -9,3 +9,5 @@ r279 colour batch 13:08
 r279 run 2 fixes 14:45
 
 r279b split run
+
+mac run 7 keyboard reset
