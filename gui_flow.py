@@ -287,9 +287,11 @@ R260_FMT_NAMES = ['jpg','jpeg','jpe','jif','jfif','JPG-upper','png','PNG-upper',
 LOCAL_STEPS = {'open-synthetic-dng', 'open-chart-g-local', 'local-group-expand', 'local-exposure-slider-drag', 'local-gradient-drag', 'local-brush-stroke', 'local-spot-click', 'local-clear', 'b9-opacity-luma-sliders-brush', 'b9-layers-list-edit', 'b9-clone-manual-source', 'b9-layers-list-edit-clone-entry', 'b9-library-hot-folder-controls', 'b9-export-local-edits', 'b9-clear-layers-empty', 'b9-layer-ops', 'b9-export-differential', 'bulk-preset-import-dialog', 'library-combo-switch', *['raw-open-' + _e for _e in ('cr2', 'crw', 'orf', 'pef', 'dng', 'nef')], 'b1-rows-doubleclick-reset', 'b1-exact-state-undo', 'b1-arabic-rows-screenshot'}
 LOCAL_MODE_PRELUDE = {'toolbar-reachability', 'rows-resolve-before-open'}
 _step_run = step
-_ONLY = set(x for x in os.environ.get('DARKROOM_FLOW_ONLY', '').split(',') if x)   # r267: optional step allow-list (portable verification run); empty = unchanged behaviour
+_ONLY = set(x for x in os.environ.get('DARKROOM_FLOW_ONLY', '').split(',') if x)
+_SKIP_PFX = tuple(x for x in os.environ.get('DARKROOM_FLOW_SKIP_PREFIX', '').split(',') if x)   # r279b: skip steps already proven in the previous run   # r267: optional step allow-list (portable verification run); empty = unchanged behaviour
 def step(name, fn, kind, isolate=False):
     if _ONLY and name not in _ONLY: return None
+    if _SKIP_PFX and name.startswith(_SKIP_PFX): return None
     if name.startswith('masks-') and MODE != 'masks': return None
     if name.startswith('r274') and MODE != 'r274': return None
     if name.startswith('r279') and MODE != 'r279': return None
@@ -1756,6 +1758,18 @@ def _hsl_case(band, idx, key, name, expect, md):
     return _r279_check(f'hsl-{band}-{name}', apply, reset, expect, md)
 for _band, _idx, _key, _nm, _exp, _md in [('Red', 1, '{HOME}', 'sat-min', None, 0.3), ('Green', 1, '{END}', 'sat-max', None, 0.2), ('Blue', 2, '{HOME}', 'lum-min', None, 0.2), ('Orange', 0, '{END}', 'hue-max', None, 0.1), ('Yellow', 1, '{HOME}', 'sat-min', None, 0.1)]:
     step(f'r279-hsl-{_band.lower()}-{_nm}', _hsl_case(_band, _idx, _key, _nm, _exp, _md), 'real-keyboard', isolate=True)
+def _r279_texture_detail():
+    import numpy as _np
+    from PIL import Image as _I
+    rs = _np.random.RandomState(7); h, w = 540, 960
+    yy, xx = _np.mgrid[0:h, 0:w]
+    base = 110 + 60 * _np.sin(xx / 90.0) * _np.cos(yy / 70.0)
+    det = rs.normal(0, 14, (h, w)); det = (det + _np.roll(det, 1, 0) + _np.roll(det, 1, 1)) / 3.0
+    arr = _np.stack([base + det * 1.0, base * 0.95 + det, base * 0.9 + det * 1.1], -1).clip(0, 255).astype('uint8')
+    p = os.path.join(ev, 'detail-r279.png'); _I.fromarray(arr).save(p)
+    open_checked(p, 'detail-r279'); _r279_base(p)
+    return _r279_check('Texture-detailed-image', lambda: typed('Texture', '+100'), _typed_reset('Texture'), None, 0.5)()
+step('r279-texture-detailed-image', _r279_texture_detail, 'real-keyboard', isolate=True)
 
 
 # ---- B9 (additive, local mode only): native checks for the batch-3/5/6/8 features. Linux proofs: gui_batch3/gui_layers/clone_brush/hotfolder tests. Here: real mouse/keyboard where feasible.
