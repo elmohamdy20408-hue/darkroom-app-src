@@ -36,6 +36,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Open the encrypted private bundle (ciphertext from Drive, key from an Actions secret)
+        timeout-minutes: 6
+        env:
+          DR_KEY: ${{ secrets.DR_KEY }}
+        run: |
+          python -m pip install --disable-pip-version-check pyzipper | Out-Null
+          $pd = Join-Path $env:RUNNER_TEMP 'portraits'
+          python ci-bundle.py dec 1-hAhCI5MgWYX4fDZ_p6q_HtAaVefw4tw . $pd
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "DARKROOM_PORTRAIT_DIR=$pd" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
+
       - name: Runner facts (session, desktop size, tools) - evidence only
         timeout-minutes: 3
         run: |
@@ -103,42 +114,31 @@ jobs:
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ci-installer-smoke.ps1"
           exit $LASTEXITCODE
 
-      - name: Upload installer setup exe (about 80 MB, 3-day retention)
+      - name: Seal everything photo or library derived (evidence, installer, exe) with the bundle key
+        if: always()
+        env:
+          DR_KEY: ${{ secrets.DR_KEY }}
+        run: |
+          New-Item -ItemType Directory -Force -Path pub-ev | Out-Null
+          robocopy darkroom\evidence pub-ev *.txt *.json /S | Out-Null
+          Copy-Item retained\IDENTITY.txt, retained\EXE-SHA256.txt pub-ev -ErrorAction SilentlyContinue
+          python ci-bundle.py enc sealed-win.zip darkroom/evidence installer-out portable-out retained
+          exit 0
+
+      - name: Upload status files (txt and json only, no photos)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: darkroom-installer
-          path: installer-out/ElmohamdyDarkroom-Setup-*.exe
+          name: darkroom-status
+          path: pub-ev
           retention-days: 3
           if-no-files-found: warn
 
-      - name: Upload portable single-file exe (3-day retention)
+      - name: Upload sealed (encrypted) evidence and exes
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: darkroom-portable
-          path: portable-out/Darkroom-Portable-r258.exe
-          retention-days: 3
-          if-no-files-found: warn
-
-      # Small artifacts only: evidence folder + exe + identity files. The 100 MB dist zip stays on the runner (artifact storage is 500 MB).
-      - name: Upload evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: darkroom-evidence
-          path: darkroom/evidence
-          retention-days: 3
-          if-no-files-found: warn
-
-      - name: Upload retained identity files and exe (not the zip)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: darkroom-retained
-          path: |
-            retained/IDENTITY.txt
-            retained/EXE-SHA256.txt
-            retained/ElmohamdyDarkroom.exe
+          name: darkroom-sealed
+          path: sealed-win.zip
           retention-days: 3
           if-no-files-found: warn
