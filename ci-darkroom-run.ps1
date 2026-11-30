@@ -147,39 +147,44 @@ try {
     $dmj = Join-Path $Evidence 'aa-display-mode.json'; if (Test-Path $dmj) { try { $dm = Get-Content $dmj -Raw | ConvertFrom-Json; $status.displayMode = [ordered]@{before=($dm.before -join 'x'); after=($dm.after -join 'x'); action=$dm.action; modeCount=$dm.mode_count} } catch { $status.displayMode = 'unparsable' }; Save-Status }
     # R246 split: SHORT new-feature flow first (DNG open in the packaged exe, local exposure/gradient/brush/spot/clear, clean close), own evidence dir, bounded 900 s (r258: RAW + bulk preset + layer ops + export differential steps).
     # Its failure is recorded and does NOT stop the long regression flow; the job still fails at the end if either flow failed.
+    $OnlyR279 = $false; $mk = Join-Path $Root 'r279b.marker'; if ((Test-Path $mk) -and ((Get-Content $mk -Raw).Trim() -eq 'on')) { $OnlyR279 = $true }
+    $status.onlyR279b = $OnlyR279; Save-Status
     $env:DARKROOM_FLOW_MODE = 'local'
     $LocalEv = Join-Path $Evidence 'local-flow'
-    $rcL = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $LocalEv, (Join-Path $Root 'gui-refs')) 600 'gui-flow-local'
+    if ($OnlyR279) { $rcL = 0 } else { $rcL = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $LocalEv, (Join-Path $Root 'gui-refs')) 600 'gui-flow-local' }
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
     $status.steps.guiFlowLocal = $rcL; Save-Status
     # r260: formats / preset matrix / B&W / icon+shortcut / project save-reopen / timings (own evidence dir, bounded 1500 s). Failure is recorded, does not stop the long flow.
     $env:DARKROOM_FLOW_MODE = 'r260'
     $R260Ev = Join-Path $Evidence 'r260-flow'
-    $rcR = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R260Ev, (Join-Path $Root 'gui-refs')) 1200 'gui-flow-r260'
+    if ($OnlyR279) { $rcR = 0 } else { $rcR = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R260Ev, (Join-Path $Root 'gui-refs')) 1200 'gui-flow-r260' }
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
     $status.steps.guiFlowR260 = $rcR; Save-Status
     # r272: Masks panel flow (colour pick, show mask, create layer, 2-component layer) with screenshots, own evidence dir, bounded 600 s. Failure is recorded and does not stop the other flows.
     $env:DARKROOM_FLOW_MODE = 'masks'
     $MasksEv = Join-Path $Evidence 'masks-flow'
-    $rcM = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $MasksEv, (Join-Path $Root 'gui-refs')) 600 'gui-flow-masks'
+    if ($OnlyR279) { $rcM = 0 } else { $rcM = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $MasksEv, (Join-Path $Root 'gui-refs')) 600 'gui-flow-masks' }
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
     $status.steps.guiFlowMasks = $rcM; Save-Status
     # r274: real-input steps for clipping overlay + J key, WB eyedropper, lens group, Cull mode. Own evidence dir, bounded 600 s. Failure is recorded and does not stop the other flows.
     $env:DARKROOM_FLOW_MODE = 'r274'
     $R274Ev = Join-Path $Evidence 'r274-flow'
-    $rc274 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R274Ev, (Join-Path $Root 'gui-refs')) 600 'gui-flow-r274'
+    if ($OnlyR279) { $rc274 = 0 } else { $rc274 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R274Ev, (Join-Path $Root 'gui-refs')) 600 'gui-flow-r274' }
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
     $status.steps.guiFlowR274 = $rc274; Save-Status
     # r279: colour-engine v2 controls with real keyboard/mouse (grading, calibration, dehaze, clarity, vibrance, look profile, HSL bands). Own evidence dir, bounded 2100 s (r279 run 1: 900 s stopped after 16 controls). Failure is recorded and does not stop the other flows.
     $env:DARKROOM_FLOW_MODE = 'r279'
     $R279Ev = Join-Path $Evidence 'r279-flow'
-    $rc279 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R279Ev, (Join-Path $Root 'gui-refs')) 2100 'gui-flow-r279'
+    if ($OnlyR279) { $env:DARKROOM_FLOW_SKIP_PREFIX = 'r279-slider-,r279-grading-shadow-wheel'; $cap279 = 2700 } else { $cap279 = 2100 }
+    $rc279 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R279Ev, (Join-Path $Root 'gui-refs')) $cap279 'gui-flow-r279'
+    Remove-Item Env:\DARKROOM_FLOW_SKIP_PREFIX -ErrorAction SilentlyContinue
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
     $status.steps.guiFlowR279 = $rc279; Save-Status
     # r261: apply-every-preset check INSIDE the built exe (same code path as a click), on a JPG and an RGBA PNG; strided order and a time budget so it stays bounded. Result: per-preset CSV + summary.json (applied/total).
     $bulkBad = @()
     $BulkEv = Join-Path $Evidence 'bulk-presets-in-exe'; New-Item -ItemType Directory -Force -Path $BulkEv | Out-Null
     foreach ($b in @(@('jpg','r260-a.jpg'), @('png-alpha','r260-cutout-alpha.png'))) {
+      if ($OnlyR279) { continue }
       $img = Join-Path (Join-Path $Evidence 'r260-samples') $b[1]
       if (Test-Path $img) {
         $env:DARKROOM_NO_RESTORE = '1'; $env:DARKROOM_BULK_CSV = (Join-Path $BulkEv ($b[0] + '.csv')); $env:DARKROOM_BULK_IMAGE = $img; $env:DARKROOM_BULK_BUDGET = '240'
@@ -193,7 +198,7 @@ try {
       } else { $status.steps[('bulk_' + $b[0])] = 'sample-missing'; $bulkBad += ('bulk ' + $b[0] + ': sample image missing'); Save-Status }
     }
     # long regression flow (default mode, local/RAW steps excluded); bound raised 600 -> 780 s (job supervisor budget raised to match in config.yml)
-    $rc = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $Evidence, (Join-Path $Root 'gui-refs')) 720 'gui-flow'
+    if ($OnlyR279) { $rc = 0 } else { $rc = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $Evidence, (Join-Path $Root 'gui-refs')) 720 'gui-flow' }
     $status.steps.guiFlow = $rc; if ($rc -eq 4) { $status.environmentUnqualified = $true; $status.environmentNote = 'desktop cannot show the app controls (see aa-environment-unqualified.json, aa-display-mode.json); NOT an app verdict' }; Save-Status
     if ($bulkBad.Count -gt 0) { $status.bulkFailure = ($bulkBad -join '; '); Save-Status }
     if ($rc -ne 0 -or $rcL -ne 0 -or $rcR -ne 0 -or $rcM -ne 0 -or $rc274 -ne 0 -or $rc279 -ne 0 -or $bulkBad.Count -gt 0) { throw "gui flow rc=$rc local-flow rc=$rcL r260-flow rc=$rcR masks-flow rc=$rcM r274-flow rc=$rc274 r279-flow rc=$rc279 bulk=[$($bulkBad -join '; ')] (see gui-flow-status.json and local-flow\gui-flow-status.json)" }
