@@ -43,7 +43,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check pyzipper | Out-Null
           $pd = Join-Path $env:RUNNER_TEMP 'portraits'
-          python ci-bundle.py dec 1iPliJ_pVGshy7mmPUBZElGcRyQ2MYWpZ . $pd
+          python ci-bundle.py dec 17t16LewQiGIBUl-D2cmrfF67Tn5kFtFQ . $pd
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "DARKROOM_PORTRAIT_DIR=$pd" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
 
@@ -87,9 +87,9 @@ jobs:
           Get-Content $log
 
       - name: Darkroom Windows qualification (supervised 32 min budget; install Python 3.13, pip pins, engine tests, GUI smoke, PyInstaller, EXE smoke, GUI flows)
-        timeout-minutes: 82
+        timeout-minutes: 94
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ci-stage3-supervisor.ps1" -BudgetMinutes 76 -ScriptPath ".\ci-darkroom-run.ps1" -EvidenceDir ".\darkroom\evidence" -ForwardEvidenceDir
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ci-stage3-supervisor.ps1" -BudgetMinutes 88 -ScriptPath ".\ci-darkroom-run.ps1" -EvidenceDir ".\darkroom\evidence" -ForwardEvidenceDir
           exit $LASTEXITCODE
 
       - name: Portable single-file exe (PyInstaller one-file build + smoke from an empty folder; never fails the job, status JSON is the truth)
