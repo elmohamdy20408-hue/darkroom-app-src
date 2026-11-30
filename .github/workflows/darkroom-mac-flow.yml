@@ -42,7 +42,7 @@ jobs:
           DR_KEY: ${{ secrets.DR_KEY }}
         run: |
           python3 -m pip install --disable-pip-version-check pyzipper > /dev/null
-          python3 ci-bundle.py dec 1iPliJ_pVGshy7mmPUBZElGcRyQ2MYWpZ . "$RUNNER_TEMP/portraits"
+          python3 ci-bundle.py dec 17t16LewQiGIBUl-D2cmrfF67Tn5kFtFQ . "$RUNNER_TEMP/portraits"
           echo "DARKROOM_PORTRAIT_DIR=$RUNNER_TEMP/portraits" >> $GITHUB_ENV
       - name: Build, drive from source (macflow.py), run the built app with the smoke hooks (each step records its own result)
         shell: bash
@@ -62,7 +62,7 @@ jobs:
           export QT_QPA_PLATFORM=cocoa
           ( cd darkroom-src && python3 qa/tests/gui_masks_test.py > ../evidence/gui_masks_test.cocoa.txt 2>&1; echo "gui_masks_test(cocoa) rc=$?" | tee -a ../$E; tail -n 2 ../evidence/gui_masks_test.cocoa.txt | tee -a ../$E
             python3 qa/tests/gui_ai_test.py > ../evidence/gui_ai_test.cocoa.txt 2>&1; echo "gui_ai_test(cocoa) rc=$?" | tee -a ../$E; tail -n 2 ../evidence/gui_ai_test.cocoa.txt | tee -a ../$E
-            for T in ai_edge_test gui_library_test gui_lens_test lenscorr_test wbpick_test cull_test gui_view_test library_cache_test shadows_test clipfix_test; do python3 qa/tests/$T.py > ../evidence/$T.cocoa.txt 2>&1; echo "$T(cocoa) rc=$?" | tee -a ../$E; tail -n 1 ../evidence/$T.cocoa.txt | tee -a ../$E; done )
+            for T in ai_edge_test gui_library_test gui_lens_test lenscorr_test wbpick_test cull_test gui_view_test library_cache_test shadows_test clipfix_test colorlab_test; do python3 qa/tests/$T.py > ../evidence/$T.cocoa.txt 2>&1; echo "$T(cocoa) rc=$?" | tee -a ../$E; tail -n 1 ../evidence/$T.cocoa.txt | tee -a ../$E; done )
           unset QT_QPA_PLATFORM
           python3 macflow.py evidence/from-source > evidence/macflow.out.txt 2>&1; echo "macflow rc=$?" | tee -a $E
           tail -c 1500 evidence/macflow.out.txt | tee -a $E
