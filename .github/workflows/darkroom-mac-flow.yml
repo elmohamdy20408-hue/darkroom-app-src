@@ -42,7 +42,7 @@ jobs:
           DR_KEY: ${{ secrets.DR_KEY }}
         run: |
           python3 -m pip install --disable-pip-version-check pyzipper > /dev/null
-          python3 ci-bundle.py dec 1-hAhCI5MgWYX4fDZ_p6q_HtAaVefw4tw . "$RUNNER_TEMP/portraits"
+          python3 ci-bundle.py dec 138apiM5Ls5JX6k63vy7lFPU_ol60jUE0 . "$RUNNER_TEMP/portraits"
           echo "DARKROOM_PORTRAIT_DIR=$RUNNER_TEMP/portraits" >> $GITHUB_ENV
       - name: Build, drive from source (macflow.py), run the built app with the smoke hooks (each step records its own result)
         shell: bash
