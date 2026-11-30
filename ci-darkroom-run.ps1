@@ -115,7 +115,7 @@ try {
   $status.engineCheckSha256 = (Get-FileHash (Join-Path $Root 'engine-check.py') -Algorithm SHA256).Hash; $status.steps.engineCheck = $rc; Save-Status; if ($rc -ne 0) { throw "engine-check rc=$rc (see engine-check.out.txt)" }
   # r274: new-feature unit/GUI tests on the Windows runner (Qt offscreen, NOT real-mouse). Recorded per test; a failure does not stop the build so the rest of the evidence still exists.
   $env:QT_QPA_PLATFORM = 'offscreen'
-  foreach ($t in @('lenscorr_test','wbpick_test','cull_test','ai_edge_test','gui_library_test','gui_lens_test','gui_view_test','gui_ai_test','gui_masks_test','library_cache_test','shadows_test','clipfix_test')) {
+  foreach ($t in @('lenscorr_test','wbpick_test','cull_test','ai_edge_test','gui_library_test','gui_lens_test','gui_view_test','gui_ai_test','gui_masks_test','library_cache_test','shadows_test','clipfix_test','colorlab_test')) {
     Push-Location $Src; $rcT = Run-Bounded $Python @((Join-Path $Src ('qa\tests\' + $t + '.py'))) 240 ('unit-' + $t) $Src; Pop-Location
     $status.steps[('unit_' + $t)] = $rcT; Save-Status
   }
@@ -170,6 +170,12 @@ try {
     $rc274 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R274Ev, (Join-Path $Root 'gui-refs')) 600 'gui-flow-r274'
     Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
     $status.steps.guiFlowR274 = $rc274; Save-Status
+    # r279: colour-engine v2 controls with real keyboard/mouse (grading, calibration, dehaze, clarity, vibrance, look profile, HSL bands). Own evidence dir, bounded 900 s. Failure is recorded and does not stop the other flows.
+    $env:DARKROOM_FLOW_MODE = 'r279'
+    $R279Ev = Join-Path $Evidence 'r279-flow'
+    $rc279 = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $R279Ev, (Join-Path $Root 'gui-refs')) 900 'gui-flow-r279'
+    Remove-Item Env:\DARKROOM_FLOW_MODE -ErrorAction SilentlyContinue
+    $status.steps.guiFlowR279 = $rc279; Save-Status
     # r261: apply-every-preset check INSIDE the built exe (same code path as a click), on a JPG and an RGBA PNG; strided order and a time budget so it stays bounded. Result: per-preset CSV + summary.json (applied/total).
     $bulkBad = @()
     $BulkEv = Join-Path $Evidence 'bulk-presets-in-exe'; New-Item -ItemType Directory -Force -Path $BulkEv | Out-Null
@@ -190,7 +196,7 @@ try {
     $rc = Run-Bounded $Python @((Join-Path $Root 'gui_flow.py'), $Exe, $Evidence, (Join-Path $Root 'gui-refs')) 720 'gui-flow'
     $status.steps.guiFlow = $rc; if ($rc -eq 4) { $status.environmentUnqualified = $true; $status.environmentNote = 'desktop cannot show the app controls (see aa-environment-unqualified.json, aa-display-mode.json); NOT an app verdict' }; Save-Status
     if ($bulkBad.Count -gt 0) { $status.bulkFailure = ($bulkBad -join '; '); Save-Status }
-    if ($rc -ne 0 -or $rcL -ne 0 -or $rcR -ne 0 -or $rcM -ne 0 -or $rc274 -ne 0 -or $bulkBad.Count -gt 0) { throw "gui flow rc=$rc local-flow rc=$rcL r260-flow rc=$rcR masks-flow rc=$rcM r274-flow rc=$rc274 bulk=[$($bulkBad -join '; ')] (see gui-flow-status.json and local-flow\gui-flow-status.json)" }
+    if ($rc -ne 0 -or $rcL -ne 0 -or $rcR -ne 0 -or $rcM -ne 0 -or $rc274 -ne 0 -or $rc279 -ne 0 -or $bulkBad.Count -gt 0) { throw "gui flow rc=$rc local-flow rc=$rcL r260-flow rc=$rcR masks-flow rc=$rcM r274-flow rc=$rc274 r279-flow rc=$rc279 bulk=[$($bulkBad -join '; ')] (see gui-flow-status.json and local-flow\gui-flow-status.json)" }
   } catch { $status.guiFlowFailure = $_.Exception.Message; $_ | Out-String | Set-Content (Join-Path $Evidence 'gui-flow-failure.txt'); Save-Status; throw }
   $status.phase = 'complete'; $status.ExitCode = 0
 } catch {
