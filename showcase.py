@@ -27,12 +27,20 @@ def scroll_to(widget):
     p = widget.parentWidget()
     while p is not None and not isinstance(p, QScrollArea): p = p.parentWidget()
     if p is not None: p.ensureWidgetVisible(widget, 0, 10); pump(0.8)
+def expand(g):
+    try:
+        if hasattr(g, 'isCheckable') and g.isCheckable(): g.setChecked(True)
+    except Exception: pass
+    pump(0.5)
 def preset(n):
     names = [p[0] for p in w._presets]; w._apply_preset_row(names.index(n)); pump(2.5)
 def step(name, fn):
     try: fn(); note('ok ' + name)
     except Exception: note('FAIL ' + name + ' ' + traceback.format_exc()[-400:])
 def s_open():
+    for _p in (day, night):
+        try: os.remove(_p + '.darkroom.json')
+        except OSError: pass
     w.open_image(day); pump(3); shot('01-open-photo')
 def s_presets():
     w.grab().save(os.path.join(out, 'x-before.png'))
@@ -50,19 +58,28 @@ def s_colour():
 def s_shadow():
     ids = None
     w.shadow_list.setCurrentRow(9); pump(1); w.shadow_sliders['opacity'].setValue(90); pump(1)
-    scroll_to(w.shadow_group); shot('10-shadow-overlay')
-    w.shadow_list.setCurrentRow(0); pump(1)
-def s_mask():
-    scroll_to(w.mask_group)
-    w.mask_kind_group.buttons()[0].setChecked(True); w.mask_pick_btn.setChecked(True)
-    w._local_gesture('mask_pick', (0.5, 0.45)); pump(1)
-    w.local_sliders['LocalExposure2012'].setValue(-30); w.mask_show_cb.setChecked(True); pump(1.5)
-    shot('11-colour-mask-overlay')
-    w.mask_show_cb.setChecked(False); w._mask_create_layer(); pump(1.5); scroll_to(w.mask_group); shot('12-mask-layer-created')
+    expand(w.shadow_group); scroll_to(w.shadow_group); shot('10-shadow-overlay')
+    w.shadow_list.setCurrentRow(0); w.shadow_sliders['opacity'].setValue(60); pump(1)
+def clear_pending():
+    for _ in range(6):
+        try: w._mask_remove_component()
+        except Exception: break
 def s_ai():
+    expand(w.mask_group); scroll_to(w.mask_group); clear_pending()
     w.mask_kind_group.buttons()[4].setChecked(True); w.mask_ai_btn.setChecked(True)
-    w._local_gesture('mask_ai', (0.5, 0.4)); pump(3); w.mask_show_cb.setChecked(True); pump(1.5)
-    scroll_to(w.mask_group); shot('13-ai-select-subject'); w.mask_show_cb.setChecked(False)
+    w._local_gesture('mask_ai', (0.40, 0.45)); pump(4); w._local_gesture('mask_ai', (0.55, 0.75)); pump(3); w.mask_show_cb.setChecked(True); pump(1.5)
+    scroll_to(w.mask_group); shot('13-ai-select-subject'); w.mask_show_cb.setChecked(False); pump(1)
+    w.local_sliders['LocalExposure2012'].setValue(3); pump(0.5)
+    w._mask_create_layer(); pump(2); scroll_to(w.mask_group); shot('12-mask-layer-created')
+    w.local_sliders['LocalExposure2012'].setValue(0); clear_pending()
+def s_mask():
+    expand(w.mask_group); scroll_to(w.mask_group); clear_pending()
+    w.mask_ai_btn.setChecked(False)
+    w.mask_kind_group.buttons()[0].setChecked(True); w.mask_pick_btn.setChecked(True)
+    w._local_gesture('mask_pick', (0.45, 0.07)); pump(1)
+    w.mask_show_cb.setChecked(True); pump(1.5)
+    shot('11-colour-mask-overlay')
+    w.mask_show_cb.setChecked(False); clear_pending()
 def s_library():
     variants = []
     for i, (src, mode) in enumerate([(day, 'flip'), (night, 'gray'), (day, 'warm'), (night, 'crop'), (day, 'cool')]):
@@ -86,7 +103,7 @@ def s_export():
     a.save(os.path.join(out, '15-export-result.jpg'), quality=95); note('export size %s' % (a.size,))
 def s_arabic():
     w.lang = 'ar'; w._apply_lang(); pump(2); shot('16-arabic-interface'); w.lang = 'en'; w._apply_lang(); pump(1)
-for n, f in (('open', s_open), ('presets', s_presets), ('split', s_split), ('colour', s_colour), ('shadow', s_shadow), ('mask', s_mask), ('ai', s_ai), ('library', s_library), ('export', s_export), ('arabic', s_arabic)):
+for n, f in (('open', s_open), ('presets', s_presets), ('split', s_split), ('colour', s_colour), ('shadow', s_shadow), ('ai', s_ai), ('mask', s_mask), ('library', s_library), ('export', s_export), ('arabic', s_arabic)):
     step(n, f)
 note('done')
 os._exit(0)
