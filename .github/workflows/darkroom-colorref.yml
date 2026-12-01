@@ -1,12 +1,19 @@
 # Darkroom showcase capture: real app window screenshots on Windows and macOS (free runners, public repo). Photos come from an encrypted bundle (ciphertext on Drive, key in an Actions secret); the screenshots are sealed with the same key before upload.
+# PRIVACY: no photo bundle is staged by default. For an explicitly needed run only: upload a fresh encrypted bundle to Drive (link-only), set DR_BUNDLE_ID below to its file ID, re-add DR_KEY from the repo secret to the Showcase step env, then unstage right after (empty DR_BUNDLE_ID + permanently delete the Drive file).
 name: darkroom-colorref
+
 on:
   push:
     branches: [main]
     paths: ['.github/trigger/showcase.txt']
   workflow_dispatch:
+
 permissions:
   contents: read
+
+env:
+  DR_BUNDLE_ID: ''
+
 jobs:
   showcase:
     strategy:
@@ -28,11 +35,10 @@ jobs:
           python-version: '3.13'
       - name: Showcase run
         shell: bash
-        env:
-          DR_KEY: ${{ secrets.DR_KEY }}
         run: |
+          if [ -z "$DR_BUNDLE_ID" ]; then echo "showcase disabled: no photo bundle staged"; exit 0; fi
           python -m pip install --disable-pip-version-check pyzipper > /dev/null
-          python ci-bundle.py dec 1Ynqj-jO_3qvBeC8nxQ2a2kH5XudFUlAf . "$RUNNER_TEMP/portraits"
+          python ci-bundle.py dec "$DR_BUNDLE_ID" . "$RUNNER_TEMP/portraits"
           python -m pip install --disable-pip-version-check -r darkroom-src/requirements.txt > pip.txt 2>&1; echo "pip rc=$?"
           mkdir -p darkroom-src/darkroom/models; M=darkroom-src/darkroom/models
           for n in mobile_sam_image_encoder.onnx sam_mask_decoder_single.onnx; do curl -fsSL --max-time 300 -o $M/$n https://huggingface.co/Acly/MobileSAM/resolve/main/$n; ls -l $M/$n; done
