@@ -35,6 +35,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Open the encrypted asset bundle (shadow overlays and preset libraries, ciphertext from Drive, key from an Actions secret)
+        shell: bash
+        env:
+          DR_KEY: ${{ secrets.DR_KEY }}
+        run: |
+          python3 -m pip install --disable-pip-version-check pyzipper > /dev/null
+          python3 ci-bundle.py dec 1Q19BY-Lx3Dqxb9vHfJ9IFmFh4CtTbiTo . "$RUNNER_TEMP/portraits"
       - name: Build, drive from source (macflow.py), run the built app with the smoke hooks (each step records its own result)
         shell: bash
         run: |
