@@ -8,7 +8,7 @@ def dec(fid, root, pdir):
         z.setpassword(K); n = len(z.namelist()); z.extractall(root)
     os.remove(tmp); os.makedirs(pdir, exist_ok=True)
     for s, d in (('couple-day-main.jpg', 'portrait-day.jpg'), ('couple-night.jpg', 'portrait-night.jpg')):
-        shutil.move(os.path.join(root, 'portraits', s), os.path.join(pdir, d))
+        if os.path.exists(os.path.join(root, 'portraits', s)): shutil.move(os.path.join(root, 'portraits', s), os.path.join(pdir, d))
     shutil.rmtree(os.path.join(root, 'portraits'), ignore_errors=True)
     print('bundle opened, entries', n, 'portraits', len(os.listdir(pdir)))
 def enc(out, paths):
