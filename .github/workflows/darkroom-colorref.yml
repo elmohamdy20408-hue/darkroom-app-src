@@ -32,7 +32,7 @@ jobs:
           DR_KEY: ${{ secrets.DR_KEY }}
         run: |
           python -m pip install --disable-pip-version-check pyzipper > /dev/null
-          python ci-bundle.py dec 1W5ZV8DffWj8JNbgknviRSWv6QpZ9LFqj . "$RUNNER_TEMP/portraits"
+          python ci-bundle.py dec 1Ynqj-jO_3qvBeC8nxQ2a2kH5XudFUlAf . "$RUNNER_TEMP/portraits"
           python -m pip install --disable-pip-version-check -r darkroom-src/requirements.txt > pip.txt 2>&1; echo "pip rc=$?"
           mkdir -p darkroom-src/darkroom/models; M=darkroom-src/darkroom/models
           for n in mobile_sam_image_encoder.onnx sam_mask_decoder_single.onnx; do curl -fsSL --max-time 300 -o $M/$n https://huggingface.co/Acly/MobileSAM/resolve/main/$n; ls -l $M/$n; done
