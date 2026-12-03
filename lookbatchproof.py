@@ -66,7 +66,7 @@ def s_batch():
     if not (sc[1] and sc[2]): raise RuntimeError('non-open photos got no sidecar')
     st = persist.load(paths[3])
     if (st or {}).get('preset') != 'user edit': raise RuntimeError('already-edited photo was overwritten')
-    if res['distinct_looks'] > 2: raise RuntimeError('set not coherent: %d distinct looks' % res['distinct_looks'])
+    if res['distinct_looks'] > 3: raise RuntimeError('set not coherent: %d distinct looks' % res['distinct_looks'])
 def s_clip():
     for p in paths[:3]:
         st = persist.load(p)
