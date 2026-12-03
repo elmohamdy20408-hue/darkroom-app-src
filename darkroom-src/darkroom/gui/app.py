@@ -186,6 +186,10 @@ UI_STRINGS = {
     "abatch_head": ("Set look: {}  -  {} of {} photos keep it, {} distinct looks", "إعداد المجموعة: {}  -  {} من {} صور تحتفظ به، {} إعدادات مختلفة"),
     "abatch_apply": ("Apply to all", "تطبيق على الكل"),
     "abatch_done": ("Applied to {} photos; {} already edited were left alone.", "تم التطبيق على {} صورة؛ تُركت {} صورة معدّلة مسبقا."),
+    "taste_forget": ("Forget my taste", "امسح ذوقي المتعلَّم"),
+    "taste_tip": ("Darkroom learns, on this computer only, which looks you accept and how you adjust them, and nudges Auto look rankings toward them. This deletes what it learned.", "يتعلم دارك روم على هذا الجهاز فقط أي الإعدادات تقبلها وكيف تعدلها، ويقرّب ترتيب الاختيار التلقائي منها. هذا الزر يمسح ما تعلمه."),
+    "taste_line": ("Taste: {}", "الذوق: {}"),
+    "taste_cleared": ("Learned taste deleted.", "تم مسح الذوق المتعلَّم."),
     "autolook_busy": ("Scoring presets on this photo...", "جاري تقييم الإعدادات على الصورة..."),
     "autolook_invent_busy": ("Inventing looks on this photo...", "جاري ابتكار إعدادات على الصورة..."),
     "autolook_title": ("Best presets for this photo", "أفضل الإعدادات لهذه الصورة"),
@@ -1018,6 +1022,7 @@ class MainWindow(QMainWindow):
         self.auto_apply_btn.setText(ui_tr("apply_proposals", self.lang))
         if hasattr(self, "autolook_btn"): self.autolook_btn.setText(ui_tr("autolook_btn", self.lang))
         if hasattr(self, "abatch_btn"): self.abatch_btn.setText(ui_tr("abatch_btn", self.lang))
+        if hasattr(self, "taste_btn"): self.taste_btn.setText(ui_tr("taste_forget", self.lang))
         if hasattr(self, "autolook_invent_btn"): self.autolook_invent_btn.setText(ui_tr("autolook_invent_btn", self.lang))
         self.auto_note.setText(ui_tr("auto_note", self.lang))
         self.undo_btn.setText(ui_tr("undo_last", self.lang))
@@ -1266,6 +1271,13 @@ class MainWindow(QMainWindow):
         self.abatch_btn.setToolTip(ui_tr("abatch_tip", getattr(self, "lang", "en")))
         self.abatch_btn.clicked.connect(self._auto_look_batch)
         al.addWidget(self.abatch_btn)
+        self.taste_note = QLabel(""); self.taste_note.setObjectName("hint"); self.taste_note.setWordWrap(True)
+        al.addWidget(self.taste_note)
+        self.taste_btn = QPushButton(ui_tr("taste_forget", getattr(self, "lang", "en")))
+        self.taste_btn.setToolTip(ui_tr("taste_tip", getattr(self, "lang", "en")))
+        self.taste_btn.clicked.connect(self._taste_forget)
+        al.addWidget(self.taste_btn)
+        self._taste_refresh()
         self.autolook_invent_btn = QPushButton(ui_tr("autolook_invent_btn", getattr(self, "lang", "en")))
         self.autolook_invent_btn.setToolTip(ui_tr("autolook_invent_tip", getattr(self, "lang", "en")))
         self.autolook_invent_btn.clicked.connect(lambda: self._auto_look(True))
@@ -1920,6 +1932,7 @@ class MainWindow(QMainWindow):
         if getattr(self, "_autosave_pending", False):
             self._autosave_pending = False
             self._autosave_edits()
+            self._taste_nudge_check()
 
     def _retranslate_history(self):
         """Rebuild visible history labels from their catalog keys."""
@@ -3695,8 +3708,8 @@ class MainWindow(QMainWindow):
             done = Signal(object, str)
             def run(t):
                 try:
-                    from .. import lookpick
-                    out = lookpick.invent_for_photo(img, count=24, taken_names=taken, top=3) if invent else lookpick.pick_for_photo(img, presets, top=3)
+                    from .. import lookpick, taste
+                    out = lookpick.invent_for_photo(img, count=24, taken_names=taken, top=3) if invent else lookpick.pick_for_photo(img, presets, top=3, taste=taste.load())
                     t.done.emit(out, "")
                 except Exception as e:
                     t.done.emit([], repr(e)[:200])
@@ -3739,6 +3752,7 @@ class MainWindow(QMainWindow):
         except Exception: pass
         if not invent and cand.get("index", -1) >= 0:
             self._apply_preset_row(self._al_rows[cand["index"]])
+            self._taste_accept(cand["settings"])
             return
         # invented look: save it as a preset in its own user library, then apply through the preset path (undoable, in History)
         import time as _time
@@ -3753,6 +3767,56 @@ class MainWindow(QMainWindow):
         names = [p[0] for p in self._presets]
         if cand["name"] in names:
             self._apply_preset_row(names.index(cand["name"]))
+            self._taste_accept(cand["settings"])
+
+    # ---- learned taste (local file, see darkroom.taste) --------------------
+    def _taste_refresh(self):
+        try:
+            from .. import taste
+            self.taste_note.setText(ui_tr("taste_line", self.lang).format(taste.describe(taste.load())))
+        except Exception:
+            pass
+
+    def _taste_forget(self):
+        from .. import taste
+        taste.reset(); self._taste_refresh()
+        self.statusBar().showMessage(ui_tr("taste_cleared", self.lang))
+
+    def _taste_vec(self, settings):
+        from .. import taste, lookpick, lrrender as _lr
+        from ..auto_v2 import analyze
+        probe = lookpick._probe(self._preview_source())
+        before = analyze(probe)
+        return before, taste.vec(before, analyze(_lr.render(probe, settings or {})))
+
+    def _taste_accept(self, settings):
+        """An accepted Auto look teaches the profile (weight 1); the later slider-nudged result teaches it again (weight 2)."""
+        try:
+            from .. import taste
+            _b, v = self._taste_vec(settings)
+            taste.save(taste.learn(taste.load(), v, 1.0))
+            self._taste_track = {"path": self.source_path, "applied": dict(self.effective_settings())}
+            self._taste_refresh()
+        except Exception as e:
+            print("taste accept failed:", repr(e)[:160], flush=True)
+
+    def _taste_nudge_check(self):
+        tr = getattr(self, "_taste_track", None)
+        if not tr:
+            return
+        if tr["path"] != self.source_path:
+            self._taste_track = None; return
+        cur = dict(self.effective_settings())
+        if cur == tr["applied"]:
+            return
+        try:
+            from .. import taste
+            _b, v = self._taste_vec(cur)
+            taste.save(taste.learn(taste.load(), v, 2.0))
+            self._taste_refresh()
+        except Exception as e:
+            print("taste nudge failed:", repr(e)[:160], flush=True)
+        self._taste_track = None
 
     # ---- batch auto look (one coherent look for a set) -------------------
     def _auto_look_batch(self):
