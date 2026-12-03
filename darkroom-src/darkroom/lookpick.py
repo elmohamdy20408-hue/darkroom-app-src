@@ -76,6 +76,8 @@ def pick_for_photo(image: Image.Image, presets: list, top: int = 3, progress=Non
         try:
             r = lrrender.render(probe, settings if settings else {})
             after = analyze(r)
+            if not _undamaged_on_photo(before, after):
+                continue        # damage guard (measured on this photo) applies to ranking too, not only to invented looks
             tb = _taste.bias(taste, _taste.vec(before, after)) if taste else 0.0
             rs = reasons(before, after)
             if tb > 0.1:
