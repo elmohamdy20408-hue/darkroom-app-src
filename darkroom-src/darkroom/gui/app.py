@@ -186,6 +186,10 @@ UI_STRINGS = {
     "abatch_head": ("Set look: {}  -  {} of {} photos keep it, {} distinct looks", "إعداد المجموعة: {}  -  {} من {} صور تحتفظ به، {} إعدادات مختلفة"),
     "abatch_apply": ("Apply to all", "تطبيق على الكل"),
     "abatch_done": ("Applied to {} photos; {} already edited were left alone.", "تم التطبيق على {} صورة؛ تُركت {} صورة معدّلة مسبقا."),
+    "match_btn": ("Match look from a photo...", "مطابقة الإعداد من صورة مرجعية..."),
+    "match_tip": ("Pick a reference photo you like. Darkroom measures its tones and colours and finds develop settings that move this photo toward them (it copies the grade, not the content). You review the result before anything is applied.", "اختر صورة مرجعية تعجبك. يقيس دارك روم ألوانها وإضاءتها ويبحث عن إعدادات تقرّب هذه الصورة منها (ينسخ التدريج لا المحتوى). تراجع النتيجة قبل أي تطبيق."),
+    "match_busy": ("Measuring the reference and matching...", "جاري قياس الصورة المرجعية والمطابقة..."),
+    "match_pick": ("Choose a reference photo", "اختر صورة مرجعية"),
     "taste_forget": ("Forget my taste", "امسح ذوقي المتعلَّم"),
     "taste_tip": ("Darkroom learns, on this computer only, which looks you accept and how you adjust them, and nudges Auto look rankings toward them. This deletes what it learned.", "يتعلم دارك روم على هذا الجهاز فقط أي الإعدادات تقبلها وكيف تعدلها، ويقرّب ترتيب الاختيار التلقائي منها. هذا الزر يمسح ما تعلمه."),
     "taste_line": ("Taste: {}", "الذوق: {}"),
@@ -1022,6 +1026,7 @@ class MainWindow(QMainWindow):
         self.auto_apply_btn.setText(ui_tr("apply_proposals", self.lang))
         if hasattr(self, "autolook_btn"): self.autolook_btn.setText(ui_tr("autolook_btn", self.lang))
         if hasattr(self, "abatch_btn"): self.abatch_btn.setText(ui_tr("abatch_btn", self.lang))
+        if hasattr(self, "match_btn"): self.match_btn.setText(ui_tr("match_btn", self.lang))
         if hasattr(self, "taste_btn"): self.taste_btn.setText(ui_tr("taste_forget", self.lang))
         if hasattr(self, "autolook_invent_btn"): self.autolook_invent_btn.setText(ui_tr("autolook_invent_btn", self.lang))
         self.auto_note.setText(ui_tr("auto_note", self.lang))
@@ -1271,6 +1276,10 @@ class MainWindow(QMainWindow):
         self.abatch_btn.setToolTip(ui_tr("abatch_tip", getattr(self, "lang", "en")))
         self.abatch_btn.clicked.connect(self._auto_look_batch)
         al.addWidget(self.abatch_btn)
+        self.match_btn = QPushButton(ui_tr("match_btn", getattr(self, "lang", "en")))
+        self.match_btn.setToolTip(ui_tr("match_tip", getattr(self, "lang", "en")))
+        self.match_btn.clicked.connect(self._match_look)
+        al.addWidget(self.match_btn)
         self.taste_note = QLabel(""); self.taste_note.setObjectName("hint"); self.taste_note.setWordWrap(True)
         al.addWidget(self.taste_note)
         self.taste_btn = QPushButton(ui_tr("taste_forget", getattr(self, "lang", "en")))
@@ -3768,6 +3777,37 @@ class MainWindow(QMainWindow):
         if cand["name"] in names:
             self._apply_preset_row(names.index(cand["name"]))
             self._taste_accept(cand["settings"])
+
+    # ---- match look from a reference photo (darkroom.matchlook) ---------------
+    def _match_look(self):
+        if self.source is None:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, ui_tr("match_pick", self.lang), str(Path(self.source_path).parent),
+                                              "Photos (*.jpg *.jpeg *.png *.tif *.tiff *.webp *.dng *.cr2 *.cr3 *.nef *.arw *.raf *.orf *.rw2)")
+        if path:
+            self._match_look_from(path)
+
+    def _match_look_from(self, ref_path):
+        if self.source is None or getattr(self, "_al_thread", None) is not None:
+            return
+        img = self._preview_source().copy()
+        from PySide6.QtWidgets import QProgressDialog
+        busy = QProgressDialog(ui_tr("match_busy", self.lang), None, 0, 0, self)
+        busy.setWindowTitle(ui_tr("match_btn", self.lang)); busy.setMinimumDuration(0)
+        busy.setWindowModality(Qt.WindowModal); busy.show(); self._al_busy = busy
+
+        class _T(QThread):
+            done = Signal(object, str)
+            def run(t):
+                try:
+                    from .. import matchlook, formats
+                    ref = formats.load_any(ref_path).convert("RGB")
+                    import time as _t
+                    t.done.emit(matchlook.match_look(img, ref, Path(ref_path).stem[:20] + "-" + str(int(_t.time()) % 1000)), "")
+                except Exception as e:
+                    t.done.emit([], repr(e)[:200])
+        th = _T(self); self._al_thread = th; self._al_capped = (False, 0)
+        th.done.connect(lambda out, err: self._auto_look_done(out, err, True)); th.start()
 
     # ---- learned taste (local file, see darkroom.taste) --------------------
     def _taste_refresh(self):
