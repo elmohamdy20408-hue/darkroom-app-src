@@ -178,6 +178,14 @@ UI_STRINGS = {
     "autolook_tip": ("Measures this photo and ranks the presets of the current library view on it; nothing is applied until you click Apply.", "يقيس هذه الصورة ويرتب إعدادات عرض المكتبة الحالي عليها؛ لا يطبق شيئا حتى تضغط تطبيق."),
     "autolook_invent_btn": ("Invent a look for this photo", "ابتكار إعداد لهذه الصورة"),
     "autolook_invent_tip": ("Invents new looks measured on this photo (offline, on this computer) and shows the best three.", "يبتكر إعدادات جديدة مقاسة على هذه الصورة (على هذا الجهاز) ويعرض أفضل ثلاثة."),
+    "abatch_btn": ("Auto look for these photos", "اختيار تلقائي لكل هذه الصور"),
+    "abatch_tip": ("Picks one coherent look for the selected photos (or all photos in the filmstrip): the set look wins unless a photo would be damaged by it. Nothing is applied until you click Apply to all.", "يختار إعدادا متناسقا للصور المحددة (أو كل صور الشريط): يفوز إعداد المجموعة إلا إذا كان يضر بصورة معينة. لا يطبق شيئا حتى تضغط تطبيق على الكل."),
+    "abatch_title": ("Auto look for these photos", "اختيار تلقائي لكل هذه الصور"),
+    "abatch_busy": ("Scoring presets on {} photos...", "جاري تقييم الإعدادات على {} صورة..."),
+    "abatch_few": ("Open at least two photos first (filmstrip).", "افتح صورتين على الأقل أولا (شريط الصور)."),
+    "abatch_head": ("Set look: {}  -  {} of {} photos keep it, {} distinct looks", "إعداد المجموعة: {}  -  {} من {} صور تحتفظ به، {} إعدادات مختلفة"),
+    "abatch_apply": ("Apply to all", "تطبيق على الكل"),
+    "abatch_done": ("Applied to {} photos; {} already edited were left alone.", "تم التطبيق على {} صورة؛ تُركت {} صورة معدّلة مسبقا."),
     "autolook_busy": ("Scoring presets on this photo...", "جاري تقييم الإعدادات على الصورة..."),
     "autolook_invent_busy": ("Inventing looks on this photo...", "جاري ابتكار إعدادات على الصورة..."),
     "autolook_title": ("Best presets for this photo", "أفضل الإعدادات لهذه الصورة"),
@@ -1009,6 +1017,7 @@ class MainWindow(QMainWindow):
         self.auto_btn.setText(ui_tr("analyze", self.lang))
         self.auto_apply_btn.setText(ui_tr("apply_proposals", self.lang))
         if hasattr(self, "autolook_btn"): self.autolook_btn.setText(ui_tr("autolook_btn", self.lang))
+        if hasattr(self, "abatch_btn"): self.abatch_btn.setText(ui_tr("abatch_btn", self.lang))
         if hasattr(self, "autolook_invent_btn"): self.autolook_invent_btn.setText(ui_tr("autolook_invent_btn", self.lang))
         self.auto_note.setText(ui_tr("auto_note", self.lang))
         self.undo_btn.setText(ui_tr("undo_last", self.lang))
@@ -1253,6 +1262,10 @@ class MainWindow(QMainWindow):
         self.autolook_btn.setToolTip(ui_tr("autolook_tip", getattr(self, "lang", "en")))
         self.autolook_btn.clicked.connect(lambda: self._auto_look(False))
         al.addWidget(self.autolook_btn)
+        self.abatch_btn = QPushButton(ui_tr("abatch_btn", getattr(self, "lang", "en")))
+        self.abatch_btn.setToolTip(ui_tr("abatch_tip", getattr(self, "lang", "en")))
+        self.abatch_btn.clicked.connect(self._auto_look_batch)
+        al.addWidget(self.abatch_btn)
         self.autolook_invent_btn = QPushButton(ui_tr("autolook_invent_btn", getattr(self, "lang", "en")))
         self.autolook_invent_btn.setToolTip(ui_tr("autolook_invent_tip", getattr(self, "lang", "en")))
         self.autolook_invent_btn.clicked.connect(lambda: self._auto_look(True))
@@ -3740,6 +3753,89 @@ class MainWindow(QMainWindow):
         names = [p[0] for p in self._presets]
         if cand["name"] in names:
             self._apply_preset_row(names.index(cand["name"]))
+
+    # ---- batch auto look (one coherent look for a set) -------------------
+    def _auto_look_batch(self):
+        """Ranks the current library view's presets on every selected filmstrip photo (all if none selected) and
+        picks one coherent set look (darkroom.lookbatch). Review first; nothing is applied until Apply to all."""
+        if getattr(self, "_ab_thread", None) is not None:
+            return
+        its = self.filmstrip.selectedItems()
+        if len(its) < 2:      # one (or none) selected: the whole filmstrip is the set
+            its = [self.filmstrip.item(j) for j in range(self.filmstrip.count())]
+        paths = [it.data(Qt.UserRole) for it in its if it.data(Qt.UserRole)]
+        if len(paths) < 2:
+            self.statusBar().showMessage(ui_tr("abatch_few", self.lang)); return
+        rows = []
+        for r in range(self.preset_list.count()):
+            idx = self.preset_list.item(r).data(Qt.UserRole)
+            if idx is None or idx in getattr(self, "_library_rows", ()):
+                continue
+            rows.append(idx)
+        rows = rows[:120]
+        if not rows:
+            self.statusBar().showMessage(ui_tr("autolook_none", self.lang)); return
+        presets = [(self._presets[i][0], self._presets[i][1]) for i in rows]
+        from PySide6.QtWidgets import QProgressDialog
+        busy = QProgressDialog(ui_tr("abatch_busy", self.lang).format(len(paths)), None, 0, 0, self)
+        busy.setWindowTitle(ui_tr("abatch_title", self.lang)); busy.setMinimumDuration(0)
+        busy.setWindowModality(Qt.WindowModal); busy.show(); self._ab_busy = busy
+
+        class _T(QThread):
+            done = Signal(object, str)
+            def run(t):
+                try:
+                    from .. import lookbatch, formats
+                    photos = []
+                    for pth in paths:
+                        try:
+                            im = formats.load_any(pth).convert("RGB"); im.thumbnail((512, 512)); photos.append((pth, im))
+                        except Exception:
+                            continue
+                    t.done.emit(lookbatch.batch_pick(photos, presets), "")
+                except Exception as e:
+                    t.done.emit(None, repr(e)[:200])
+        th = _T(self); self._ab_thread = th; self._ab_rows = rows; self._ab_total = len(paths)
+        th.done.connect(self._auto_look_batch_done); th.start()
+
+    def _auto_look_batch_done(self, res, err):
+        try: self._ab_busy.close()
+        except Exception: pass
+        self._ab_thread = None
+        if err or not res or not res.get("picks"):
+            self.statusBar().showMessage(("Auto look failed: " + err) if err else ui_tr("gen_none", self.lang)); return
+        from PySide6.QtWidgets import QDialog
+        dlg = QDialog(self); dlg.setWindowTitle(ui_tr("abatch_title", self.lang)); v = QVBoxLayout(dlg)
+        self._ab_last = res; self._ab_dlg = dlg
+        kept = sum(1 for p in res["picks"] if p["kept_set_look"])
+        head = QLabel(ui_tr("abatch_head", self.lang).format(res["set_look"], kept, len(res["picks"]), res["distinct_looks"]))
+        v.addWidget(head)
+        for p in res["picks"]:
+            tag = "" if p["kept_set_look"] else "  (own pick)"
+            v.addWidget(QLabel("%s  -  %s  %.2f%s" % (Path(p["key"]).name, p["name"], p["score"], tag)))
+        btn = QPushButton(ui_tr("abatch_apply", self.lang)); btn.setObjectName("accent")
+        btn.clicked.connect(lambda _c=False, r=res, d=dlg: self._auto_look_batch_apply(r, d))
+        self._ab_apply_btn = btn; v.addWidget(btn)
+        dlg.setLayout(v); dlg.show()
+
+    def _auto_look_batch_apply(self, res, dlg):
+        try: dlg.accept()
+        except Exception: pass
+        done = skipped = 0
+        for p in res["picks"]:
+            path = p["key"]
+            if self.source_path and str(path) == str(self.source_path):
+                self._apply_preset_row(self._ab_rows[p["index"]]); done += 1; continue
+            if persist.load(path) is not None or persist.probe(path)[0] != "absent":
+                skipped += 1; continue     # already edited (or unreadable sidecar): never overwritten
+            try:
+                from .. import formats
+                im = formats.load_any(path)
+                persist.save(path, dict(p["settings"]), None, [], p["name"], (im.width, im.height))
+                done += 1
+            except Exception:
+                skipped += 1
+        self.statusBar().showMessage(ui_tr("abatch_done", self.lang).format(done, skipped))
 
     # ---- export --------------------------------------------------------
     def _export(self):
