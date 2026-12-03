@@ -174,6 +174,20 @@ UI_STRINGS = {
     "gen_making": ("Generating looks...", "جاري توليد الإعدادات..."),
     "gen_done": ("Added {} new looks to \"{}\" ({} candidates tried).", "تمت إضافة {} إعدادًا جديدًا إلى \"{}\" (تمت تجربة {} مرشحًا)."),
     "gen_none": ("No new look passed the quality and distance checks. Try again (new seed).", "لم ينجح أي إعداد جديد في فحوصات الجودة والتباعد. حاول مرة أخرى."),
+    "autolook_btn": ("Auto look for this photo", "اختيار تلقائي لهذه الصورة"),
+    "autolook_tip": ("Measures this photo and ranks the presets of the current library view on it; nothing is applied until you click Apply.", "يقيس هذه الصورة ويرتب إعدادات عرض المكتبة الحالي عليها؛ لا يطبق شيئا حتى تضغط تطبيق."),
+    "autolook_invent_btn": ("Invent a look for this photo", "ابتكار إعداد لهذه الصورة"),
+    "autolook_invent_tip": ("Invents new looks measured on this photo (offline, on this computer) and shows the best three.", "يبتكر إعدادات جديدة مقاسة على هذه الصورة (على هذا الجهاز) ويعرض أفضل ثلاثة."),
+    "autolook_busy": ("Scoring presets on this photo...", "جاري تقييم الإعدادات على الصورة..."),
+    "autolook_invent_busy": ("Inventing looks on this photo...", "جاري ابتكار إعدادات على الصورة..."),
+    "autolook_title": ("Best presets for this photo", "أفضل الإعدادات لهذه الصورة"),
+    "autolook_title_invent": ("Invented for this photo", "مبتكر لهذه الصورة"),
+    "autolook_apply": ("Apply", "تطبيق"),
+    "autolook_none": ("No presets in the current library view to rank.", "لا توجد إعدادات في عرض المكتبة الحالي لترتيبها."),
+    "autolook_capped": ("Ranked the first {} of {} presets in this view.", "تم تقييم أول {} من {} إعدادا في هذا العرض."),
+    "autolook_score": ("score {}", "التقييم {}"),
+    "hist_autolook": ("Auto look: {}", "اختيار تلقائي: {}"),
+    
     "status_zoom_rendering": ("Rendering the full-resolution view...", "جاري تجهيز العرض بالدقة الكاملة..."),
     "status_zoom_on": ("100% view: real pixels. Drag to pan. Double-click or Ctrl+0 to fit.", "عرض 100%: بكسلات حقيقية. اسحب للتحريك. نقر مزدوج أو Ctrl+0 للعودة."),
     "status_zoom_fit": ("Fit to window", "ملائمة النافذة"),
@@ -994,6 +1008,8 @@ class MainWindow(QMainWindow):
         self.crop_cancel_btn.setText(ui_tr("cancel", self.lang))
         self.auto_btn.setText(ui_tr("analyze", self.lang))
         self.auto_apply_btn.setText(ui_tr("apply_proposals", self.lang))
+        if hasattr(self, "autolook_btn"): self.autolook_btn.setText(ui_tr("autolook_btn", self.lang))
+        if hasattr(self, "autolook_invent_btn"): self.autolook_invent_btn.setText(ui_tr("autolook_invent_btn", self.lang))
         self.auto_note.setText(ui_tr("auto_note", self.lang))
         self.undo_btn.setText(ui_tr("undo_last", self.lang))
         self.copy_adj_btn.setText(ui_tr("copy_adj", self.lang))
@@ -1233,6 +1249,14 @@ class MainWindow(QMainWindow):
         self.auto_apply_btn.setEnabled(False)
         self.auto_apply_btn.clicked.connect(self._auto_apply)
         al.addWidget(self.auto_apply_btn)
+        self.autolook_btn = QPushButton(ui_tr("autolook_btn", getattr(self, "lang", "en")))
+        self.autolook_btn.setToolTip(ui_tr("autolook_tip", getattr(self, "lang", "en")))
+        self.autolook_btn.clicked.connect(lambda: self._auto_look(False))
+        al.addWidget(self.autolook_btn)
+        self.autolook_invent_btn = QPushButton(ui_tr("autolook_invent_btn", getattr(self, "lang", "en")))
+        self.autolook_invent_btn.setToolTip(ui_tr("autolook_invent_tip", getattr(self, "lang", "en")))
+        self.autolook_invent_btn.clicked.connect(lambda: self._auto_look(True))
+        al.addWidget(self.autolook_invent_btn)
         self.auto_note = QLabel(ui_tr("auto_note", getattr(self, "lang", "en")))
         self.auto_note.setObjectName("hint")
         self.auto_note.setWordWrap(True)
@@ -3625,6 +3649,97 @@ class MainWindow(QMainWindow):
         self.auto_note.setText(ui_tr("auto_applied", self.lang).format(auto.summarize(self._pending_auto)))
         self.auto_apply_btn.setEnabled(False)
         self._render()
+
+    # ---- auto look (pick or invent for this photo) ----------------------
+    def _auto_look(self, invent: bool):
+        """Measures the open photo and ranks the current library view's presets on it
+        (darkroom.lookpick), or invents new looks measured on it. Review first:
+        nothing is applied until Apply is clicked in the result dialog."""
+        if self.source is None or getattr(self, "_al_thread", None) is not None:
+            return
+        rows = []
+        for r in range(self.preset_list.count()):
+            idx = self.preset_list.item(r).data(Qt.UserRole)
+            if idx is None or idx in getattr(self, "_library_rows", ()):
+                continue
+            rows.append(idx)
+        capped = len(rows) > 300
+        nrows = len(rows)
+        if capped:
+            rows = rows[:300]
+        if not rows and not invent:
+            self.statusBar().showMessage(ui_tr("autolook_none", self.lang)); return
+        img = self._preview_source().copy()
+        presets = [(self._presets[i][0], self._presets[i][1]) for i in rows]
+        taken = {n for n, _st in self._presets}
+        from PySide6.QtWidgets import QProgressDialog
+        busy = QProgressDialog(ui_tr("autolook_invent_busy" if invent else "autolook_busy", self.lang), None, 0, 0, self)
+        busy.setWindowTitle(ui_tr("autolook_title_invent" if invent else "autolook_title", self.lang))
+        busy.setMinimumDuration(0); busy.setWindowModality(Qt.WindowModal)
+        busy.show(); self._al_busy = busy
+
+        class _T(QThread):
+            done = Signal(object, str)
+            def run(t):
+                try:
+                    from .. import lookpick
+                    out = lookpick.invent_for_photo(img, count=24, taken_names=taken, top=3) if invent else lookpick.pick_for_photo(img, presets, top=3)
+                    t.done.emit(out, "")
+                except Exception as e:
+                    t.done.emit([], repr(e)[:200])
+        th = _T(self); self._al_thread = th; self._al_rows = rows; self._al_capped = (capped, nrows)
+        th.done.connect(lambda out, err, inv=invent: self._auto_look_done(out, err, inv)); th.start()
+
+    def _auto_look_done(self, out, err, invent):
+        try: self._al_busy.close()
+        except Exception: pass
+        self._al_thread = None
+        if err or not out:
+            self.statusBar().showMessage(("Auto look failed: " + err) if err else ui_tr("gen_none", self.lang)); return
+        from PySide6.QtWidgets import QDialog
+        dlg = QDialog(self); dlg.setWindowTitle(ui_tr("autolook_title_invent" if invent else "autolook_title", self.lang))
+        v = QVBoxLayout(dlg)
+        self._al_last = out; self._al_dlg = dlg; self._al_apply_btns = []
+        capped, nrows = getattr(self, "_al_capped", (False, 0))
+        if capped and not invent:
+            cap = QLabel(ui_tr("autolook_capped", self.lang).format(300, nrows)); cap.setObjectName("hint"); v.addWidget(cap)
+        base = getattr(self, "_thumb_base", None)
+        for cand in out:
+            row = QHBoxLayout()
+            if base is not None:
+                try:
+                    th = lrrender.render(base, cand["settings"]) if cand["settings"] else base
+                    pic = QLabel(); pic.setPixmap(to_qpixmap(_letterbox(th, PRESET_THUMB_W, PRESET_THUMB_H))); row.addWidget(pic)
+                except Exception:
+                    pass
+            col = QVBoxLayout()
+            col.addWidget(QLabel(cand["name"] + "  -  " + ui_tr("autolook_score", self.lang).format("%.2f" % cand["score"])))
+            rs = QLabel("; ".join(cand["reasons"])); rs.setObjectName("hint"); rs.setWordWrap(True); col.addWidget(rs)
+            btn = QPushButton(ui_tr("autolook_apply", self.lang)); btn.setObjectName("accent")
+            btn.clicked.connect(lambda _c=False, c=cand, d=dlg, inv=invent: self._auto_look_apply(c, inv, d))
+            self._al_apply_btns.append(btn); col.addWidget(btn)
+            row.addLayout(col, 1); v.addLayout(row)
+        dlg.setLayout(v); dlg.show()
+
+    def _auto_look_apply(self, cand, invent, dlg):
+        try: dlg.accept()
+        except Exception: pass
+        if not invent and cand.get("index", -1) >= 0:
+            self._apply_preset_row(self._al_rows[cand["index"]])
+            return
+        # invented look: save it as a preset in its own user library, then apply through the preset path (undoable, in History)
+        import time as _time
+        seed = int(_time.time()) % 1_000_000_000
+        d = projects.store_dir() / "presets_user"; d.mkdir(parents=True, exist_ok=True)
+        data = {"series": ui_tr("autolook_title_invent", self.lang), "library": "user-invented-%d" % seed,
+                "sources": ["invented in the app, measured on the open photo (darkroom.lookpick)"],
+                "presets": [{"name": cand["name"], "settings": cand["settings"]}]}
+        (d / ("library-user-invented-%d.json" % seed)).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        lid = self._register_user_library(data, combo=False)
+        self.library_combo.setCurrentIndex(self.library_combo.findData(lid))
+        names = [p[0] for p in self._presets]
+        if cand["name"] in names:
+            self._apply_preset_row(names.index(cand["name"]))
 
     # ---- export --------------------------------------------------------
     def _export(self):
