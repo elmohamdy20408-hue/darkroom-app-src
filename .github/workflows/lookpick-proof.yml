@@ -29,7 +29,10 @@ jobs:
           python -m pip install --disable-pip-version-check -r darkroom-src/requirements.txt > pip.txt 2>&1; echo "pip rc=$?"
           mkdir -p lookpick-out
           export DARKROOM_LP_PHOTO="$RUNNER_TEMP/lp-photo.jpg"
-          python lookpickproof.py lookpick-out > lookpick-run.txt 2>&1; echo "lookpickproof rc=$?"
+          set +e
+          python lookpickproof.py lookpick-out > lookpick-run.txt 2>&1
+          rc=$?
+          echo "lookpickproof rc=$rc"
           tail -n 40 lookpick-run.txt
           # The proof's own contract decides pass/fail: PySide6 on Windows can crash in
           # process teardown AFTER the verified PASS (observed: exit 139 post-"done").
