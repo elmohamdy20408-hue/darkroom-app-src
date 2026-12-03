@@ -1,17 +1,1 @@
-run5 2026-11-28T23:44:10Z
-r276 bundle batch 04:38 (encrypted private bundle, photo flows)
-r277 fixes batch 05:48
-r277b rerun after bundle re-upload 05:49
-r278 batch 06:48
-
-r279 colour batch 13:08
-
-r279 run 2 fixes 14:45
-
-r279b split run
-
-r279c split run
-
-r279d split run
-
-r279e split run
+win-qual run - auto-look EXE - 2026-12-03T21:25Z
