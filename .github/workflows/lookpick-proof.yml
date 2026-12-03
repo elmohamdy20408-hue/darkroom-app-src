@@ -31,6 +31,9 @@ jobs:
           export DARKROOM_LP_PHOTO="$RUNNER_TEMP/lp-photo.jpg"
           python lookpickproof.py lookpick-out > lookpick-run.txt 2>&1; echo "lookpickproof rc=$?"
           tail -n 40 lookpick-run.txt
+          # The proof's own contract decides pass/fail: PySide6 on Windows can crash in
+          # process teardown AFTER the verified PASS (observed: exit 139 post-"done").
+          grep -q "VERDICT PASS" lookpick-run.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
