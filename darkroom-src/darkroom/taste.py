@@ -8,14 +8,14 @@ weighted running mean with a count, stored as taste.json in the user data folder
 
 bias(v) is added to lookpick scores once the profile has MIN_N events: positive for looks that move photos the
 way the user's accepted looks did, negative for looks that move them the opposite way. It is a nudge of at most
-+-W, not a replacement for the damage guards. A reset deletes the file.
++-W (0.12), not a replacement for the damage guards. A reset deletes the file.
 """
 from __future__ import annotations
 import json, os, tempfile
 import numpy as np
 
 MIN_N = 3
-W = 0.30
+W = 0.12
 SCALE = np.array([0.08, 0.08, 0.04, 0.06])
 AXES = ("brightness", "saturation", "warmth", "contrast")
 CAP = 40.0      # weight cap so old habits fade: the mean keeps moving
