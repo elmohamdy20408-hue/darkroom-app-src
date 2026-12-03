@@ -1,0 +1,50 @@
+# Match-look proof on Windows: real match flow with two openly licensed reference photos (Wikimedia Commons), review dialog, Apply, distance to the reference and clipping measured. One commit to .github/trigger/matchproof.txt = one run.
+name: match-proof
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/trigger/matchproof.txt']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  match-proof:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Auto-look proof
+        shell: bash
+        run: |
+          curl -fsSL --max-time 120 -o "$RUNNER_TEMP/lp-photo.jpg" "https://upload.wikimedia.org/wikipedia/commons/d/d2/Wedding_couple_at_beach_bride_groom_bouquet_flowers_dress_gift_%2829599967451%29.jpg"
+          ls -l "$RUNNER_TEMP/lp-photo.jpg"
+          python -m pip install --disable-pip-version-check -r darkroom-src/requirements.txt > pip.txt 2>&1; echo "pip rc=$?"
+          curl -fsSL --max-time 120 --retry 3 -o "$RUNNER_TEMP/ref-a.jpg" "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/2013_Night_New_York_view_HDR.jpg/1920px-2013_Night_New_York_view_HDR.jpg"
+          curl -fsSL --max-time 120 --retry 3 -o "$RUNNER_TEMP/ref-b.jpg" "https://upload.wikimedia.org/wikipedia/commons/b/ba/%22Unity_through_Arts%22_-_a_special_concert_United_Nations_New_York_Sep_22%2C_2024.jpg"
+          ls -l "$RUNNER_TEMP"/ref-*.jpg
+          export DARKROOM_REF_A="$RUNNER_TEMP/ref-a.jpg" DARKROOM_REF_B="$RUNNER_TEMP/ref-b.jpg"
+          mkdir -p match-out
+          export DARKROOM_LP_PHOTO="$RUNNER_TEMP/lp-photo.jpg"
+          set +e
+          python matchproof.py match-out > match-run.txt 2>&1
+          rc=$?
+          echo "matchproof rc=$rc"
+          tail -n 40 match-run.txt
+          # The proof's own contract decides pass/fail: PySide6 on Windows can crash in
+          # process teardown AFTER the verified PASS (observed: exit 139 post-"done").
+          grep -q "VERDICT PASS" match-run.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: match-proof-win
+          path: match-out
+          if-no-files-found: ignore
+          retention-days: 3
