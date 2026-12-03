@@ -24,6 +24,7 @@ import hashlib
 import numpy as np
 from PIL import Image
 from . import lrrender, lookgen
+from . import taste as _taste
 from .auto_v2 import analyze, score_render
 
 PROBE = 384
@@ -63,8 +64,8 @@ def reasons(before: dict, after: dict) -> list[str]:
     return out[:3]
 
 
-def pick_for_photo(image: Image.Image, presets: list, top: int = 3, progress=None, cancel=None) -> list:
-    """Rank the given presets on THIS photo. presets: [(name, settings)]."""
+def pick_for_photo(image: Image.Image, presets: list, top: int = 3, progress=None, cancel=None, taste=None) -> list:
+    """Rank the given presets on THIS photo. presets: [(name, settings)]. taste: optional darkroom.taste profile (a bounded score nudge)."""
     probe = _probe(image)
     before = analyze(probe)
     scored = []
@@ -75,9 +76,13 @@ def pick_for_photo(image: Image.Image, presets: list, top: int = 3, progress=Non
         try:
             r = lrrender.render(probe, settings if settings else {})
             after = analyze(r)
+            tb = _taste.bias(taste, _taste.vec(before, after)) if taste else 0.0
+            rs = reasons(before, after)
+            if tb > 0.1:
+                rs = (rs + ["matches your taste"])[-3:] if len(rs) >= 3 else rs + ["matches your taste"]
             scored.append({"index": i, "name": name, "settings": settings,
-                           "score": round(score_render(before, after), 3),
-                           "reasons": reasons(before, after)})
+                           "score": round(score_render(before, after) + tb, 3), "taste_bias": tb,
+                           "reasons": rs})
         except Exception:
             continue        # an unrenderable preset simply never gets picked
         if progress:
