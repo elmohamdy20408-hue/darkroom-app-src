@@ -100,4 +100,10 @@ for n, f in (('open', s_open), ('pick', s_pick), ('invent', s_invent), ('verdict
 json.dump(met, open(os.path.join(out, 'lookpick-metrics.json'), 'w'), indent=1)
 note('VERDICT ' + ('FAIL ' + ','.join(fails) if fails else 'PASS'))
 note('done')
+# Windows PySide6 can segfault in process teardown with live dialogs/threads; close and settle first.
+try:
+    d = getattr(w, '_al_dlg', None)
+    if d is not None: d.close()
+except Exception: pass
+pump(1.5)
 os._exit(0)
