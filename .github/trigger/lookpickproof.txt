@@ -1,2 +1,1 @@
-lookpick proof run 1 2026-12-03 22:15 EET
-run 2: exit-path fix + verdict gate 22:37
+run 3 - 2026-12-03T21:02Z
