@@ -8,7 +8,8 @@ they can be saved in a project sidecar:
     {"kind": "luminosity","lo":0..1,"hi":0..1,"soft":0..1}
     {"kind": "ai",       "lr": <base64 low-res map>, "lw":int, "lh":int}  (AI select, darkroom.aiselect; decoding needs no model)
     {"kind": "color",    "hue":0..360,"hue_range":deg,"sat_min":0..1,"sat_max":0..1,"soft":deg}
-    {"kind": "skin"} / {"kind": "sky"}  (automatic, darkroom.scenemask)
+    {"kind": "skin"|"hair"|"clothes"|"sky"}  (learned masks, darkroom.aimask: MediaPipe selfie multiclass,
+                                            bundled; U^2-Net skyseg fetched once with a sha256 check)
     each spec may carry "op": "add" (default, union), "subtract", "intersect"  and "invert": bool
 
 `build_mask(c, specs)` folds the specs in order. The first spec starts from an empty mask
@@ -66,9 +67,14 @@ def spec_mask(c: np.ndarray, spec: dict[str, Any]) -> np.ndarray:
     elif kind == "color":
         m = color_range_mask(c, float(spec.get("hue", 0.0)), float(spec.get("hue_range", 20.0)),
                              float(spec.get("sat_min", 0.0)), float(spec.get("sat_max", 1.0)), float(spec.get("soft", 10.0)))
-    elif kind in ("skin", "sky"):
-        from . import scenemask
-        m = scenemask.skin_mask(c) if kind == "skin" else scenemask.sky_mask(c)
+    elif kind in ("skin", "sky", "hair", "clothes"):
+        from . import aimask
+        if not aimask.onnx_available():
+            raise RuntimeError("the learned %s mask needs onnxruntime (it ships with Darkroom)" % kind)
+        if kind == "sky":
+            m = aimask.sky_mask(c)            # raises aimask.NeedsDownload when the model has not been fetched yet
+        else:
+            m = aimask.person_masks(c)[kind]
     elif kind == "ai":
         from . import aiselect
         m = aiselect.spec_to_mask(spec, shape, c)
