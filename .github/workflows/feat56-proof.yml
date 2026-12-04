@@ -1,0 +1,46 @@
+# Features 5+6 proof on Windows: best-of-bursts (synthetic bursts from Commons photos) and Instagram export sizes. One commit to .github/trigger/feat56proof.txt = one run.
+name: feat56-proof
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/trigger/feat56proof.txt']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  feat56-proof:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Auto-look proof
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check -r darkroom-src/requirements.txt > pip.txt 2>&1; echo "pip rc=$?"
+          curl -fsSL --max-time 120 --retry 3 -A "darkroom-test/1.0" -o "$RUNNER_TEMP/portrait.jpg" "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/%22Anas%C3%ADn_Moan%C3%ADna%2C_11.05.20%2C_Radolfzell%2C_Deutschland.jpg%22.jpg/1920px-%22Anas%C3%ADn_Moan%C3%ADna%2C_11.05.20%2C_Radolfzell%2C_Deutschland.jpg%22.jpg"
+          curl -fsSL --max-time 120 --retry 3 -A "darkroom-test/1.0" -o "$RUNNER_TEMP/landscape.jpg" "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/2013_Cogden_Bridge.jpg/1920px-2013_Cogden_Bridge.jpg"
+          curl -fsSL --max-time 120 --retry 3 -A "darkroom-test/1.0" -o "$RUNNER_TEMP/single.jpg" "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/2013_Night_New_York_view_HDR.jpg/1920px-2013_Night_New_York_view_HDR.jpg"
+          ls -l "$RUNNER_TEMP"/*.jpg
+          export DARKROOM_PORTRAIT="$RUNNER_TEMP/portrait.jpg" DARKROOM_LANDSCAPE="$RUNNER_TEMP/landscape.jpg" DARKROOM_SINGLE="$RUNNER_TEMP/single.jpg"
+          mkdir -p feat56-out/best feat56-out/ig
+          set +e
+          python bestproof.py feat56-out/best > feat56-run-best.txt 2>&1; echo "bestproof rc=$?"
+          python igproof.py feat56-out/ig > feat56-run-ig.txt 2>&1; echo "igproof rc=$?"
+          tail -n 12 feat56-run-best.txt feat56-run-ig.txt
+          # Each proof's own contract decides pass/fail (PySide6 on Windows can crash in teardown after a verified PASS).
+          grep -q "VERDICT PASS" feat56-run-best.txt && grep -q "VERDICT PASS" feat56-run-ig.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feat56-proof-win
+          path: feat56-out
+          if-no-files-found: ignore
+          retention-days: 3
