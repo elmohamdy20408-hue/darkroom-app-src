@@ -407,7 +407,12 @@ UI_STRINGS = {
     "mask_pick": ("Pick colour from image", "التقاط اللون من الصورة"),
     "mask_add_comp": ("Add component", "إضافة مكون"),
     "mask_add_skin": ("Auto skin", "بشرة تلقائي"),
+    "mask_add_hair": ("Auto hair", "شعر تلقائي"),
+    "mask_add_clothes": ("Auto clothes", "ملابس تلقائي"),
     "mask_add_sky": ("Auto sky", "سماء تلقائي"),
+    "mask_sky_dl_title": ("Model download", "تنزيل النموذج"),
+    "mask_model_dl_body": ("Auto %s uses a model that is not in this build. It is a one-time download of %.1f MB, checked with SHA-256 and cached.\n\nDownload it now?", "ماسك %s يستخدم نموذجًا غير موجود في هذه النسخة. التنزيل مرة واحدة فقط بحجم %.1f ميجابايت، ويُتحقق منه بـ SHA-256 ويُحفظ.\n\nتنزّله الآن؟"),
+    "mask_sky_dl_body": ("Auto sky uses a sky-segmentation model that is not bundled. It is a one-time download of %.0f MB, checked with SHA-256 and cached, so it never downloads twice.\n\nDownload it now?", "ماسك السماء التلقائي يستخدم نموذجًا غير مضمّن. التنزيل مرة واحدة فقط بحجم %.0f ميجابايت، ويُتحقق منه بـ SHA-256 ويُحفظ، فلا يُنزّل مرتين.\n\nتنزّله الآن؟"),
     "mask_remove_comp": ("Remove last", "حذف الأخير"),
     "mask_create": ("Create mask layer", "إنشاء طبقة قناع"),
     "mask_hue": ("Hue", "الصبغة"),
@@ -1555,7 +1560,8 @@ class MainWindow(QMainWindow):
         self.mask_rm_btn.clicked.connect(self._mask_remove_component)
         _brow.addWidget(self.mask_add_btn); _brow.addWidget(self.mask_rm_btn); mk.addLayout(_brow)
         _srow = QHBoxLayout()
-        for _kind, _tk, _on in (("skin", "mask_add_skin", "maskAutoSkin"), ("sky", "mask_add_sky", "maskAutoSky")):
+        for _kind, _tk, _on in (("skin", "mask_add_skin", "maskAutoSkin"), ("hair", "mask_add_hair", "maskAutoHair"),
+                                ("clothes", "mask_add_clothes", "maskAutoClothes"), ("sky", "mask_add_sky", "maskAutoSky")):
             _b = QPushButton(ui_tr(_tk, getattr(self, "lang", "en"))); _b.setObjectName(_on); _b.setAccessibleName("Add " + _kind + " mask component")
             self._local_tr.append((_b, _tk, False)); _b.clicked.connect(lambda _c=False, k=_kind: self._mask_add_scene(k))
             setattr(self, "mask_auto_" + _kind + "_btn", _b); _srow.addWidget(_b)
@@ -2102,7 +2108,7 @@ class MainWindow(QMainWindow):
     # ---- masks (r272) -----------------------------------------------------
     _MASK_PAGES = {"color": 0, "lum": 1, "radial": 2, "linear": 3, "ai": 4}
     _MASK_NAMES = {"color": "colour range", "lum": "luminosity", "radial": "radial", "linear": "linear", "ai": "AI select", "skin": "auto skin", "sky": "auto sky"}
-    _MASK_KIND_LABEL = {"color": "colour", "luminosity": "luminosity", "radial": "radial", "linear": "linear", "ai": "AI select", "skin": "auto skin", "sky": "auto sky"}
+    _MASK_KIND_LABEL = {"color": "colour", "luminosity": "luminosity", "radial": "radial", "linear": "linear", "ai": "AI select", "skin": "auto skin", "hair": "auto hair", "clothes": "auto clothes", "sky": "auto sky"}
 
     def _mask_kind_set(self, key):
         self.mask_kind = key
@@ -2231,9 +2237,45 @@ class MainWindow(QMainWindow):
         self._mask_pending_refresh()
 
     def _mask_add_scene(self, kind):
-        """Auto skin / auto sky: add the heuristic mask (darkroom.scenemask) as a pending component."""
+        """Auto skin / hair / clothes / sky: add the learned mask (darkroom.aimask) as a pending component."""
         if self.source is None:
             return
+        from .. import aimask
+        if kind != "sky":
+            # skin / hair / clothes ship inside the app; a source checkout without the bundled model
+            # fetches it once, with the same size + hash contract, instead of failing silently.
+            if not aimask.model_ready(kind):
+                mb = aimask.MODEL_INFO[kind][2] / 1e6
+                r = QMessageBox.question(self, ui_tr("mask_sky_dl_title", getattr(self, "lang", "en")),
+                                         ui_tr("mask_model_dl_body", getattr(self, "lang", "en")) % (kind, mb),
+                                         QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+                if r != QMessageBox.Yes:
+                    self.statusBar().showMessage("Auto %s: needs the one-time %.1f MB model download" % (kind, mb))
+                    return
+                try:
+                    self.statusBar().showMessage("Downloading the %s model (%.1f MB)..." % (kind, mb))
+                    aimask.fetch_model(kind)
+                    self.statusBar().showMessage("%s model downloaded and verified (sha256)" % kind)
+                except Exception:
+                    self.statusBar().showMessage("Auto %s: the %.1f MB model download failed; nothing was changed" % (kind, mb))
+                    return
+        if kind == "sky":
+            if not aimask.sky_ready():
+                mb = aimask.SKY_BYTES / 1e6
+                r = QMessageBox.question(self, ui_tr("mask_sky_dl_title", getattr(self, "lang", "en")),
+                                         ui_tr("mask_sky_dl_body", getattr(self, "lang", "en")) % mb,
+                                         QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+                if r != QMessageBox.Yes:
+                    self.statusBar().showMessage("Auto sky: needs the one-time %.0f MB sky model download" % mb)
+                    return
+                try:
+                    self.statusBar().showMessage("Downloading the sky model (%.0f MB)..." % mb)
+                    aimask.fetch_sky(progress=lambda done, total: self.statusBar().showMessage(
+                        "Downloading the sky model: %d%% of %.0f MB" % (100 * done // max(total, 1), mb)))
+                    self.statusBar().showMessage("Sky model downloaded and verified (sha256)")
+                except Exception:
+                    self.statusBar().showMessage("Auto sky: the %.0f MB model download failed; nothing was changed" % mb)
+                    return
         sp = {"kind": kind, "op": self.mask_op}
         if self.mask_invert_cb.isChecked():
             sp["invert"] = True

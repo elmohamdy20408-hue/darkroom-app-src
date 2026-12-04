@@ -1,0 +1,47 @@
+# Feature 4 v2 proof on Windows: the four learned mask kinds (skin, hair, clothes, sky) through the real
+# buttons, plus the sky model's one-time download contract. One commit to .github/trigger/feat4proof.txt = one run.
+name: feat4-proof
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/trigger/feat4proof.txt']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  feat4-proof:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Learned mask proof
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check -r darkroom-src/requirements.txt > pip.txt 2>&1; echo "pip rc=$?"
+          curl -fsSL --max-time 180 --retry 3 -A "darkroom-test/1.0" -o "$RUNNER_TEMP/portrait.jpg" "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/%22Anas%C3%ADn_Moan%C3%ADna%2C_11.05.20%2C_Radolfzell%2C_Deutschland.jpg%22.jpg/1920px-%22Anas%C3%ADn_Moan%C3%ADna%2C_11.05.20%2C_Radolfzell%2C_Deutschland.jpg%22.jpg"
+          curl -fsSL --max-time 180 --retry 3 -A "darkroom-test/1.0" -o "$RUNNER_TEMP/landscape.jpg" "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/2013_Cogden_Bridge.jpg/1920px-2013_Cogden_Bridge.jpg"
+          ls -l "$RUNNER_TEMP"/portrait.jpg "$RUNNER_TEMP"/landscape.jpg
+          export DARKROOM_PORTRAIT="$RUNNER_TEMP/portrait.jpg" DARKROOM_LANDSCAPE="$RUNNER_TEMP/landscape.jpg"
+          mkdir -p feat4-out
+          set +e
+          python aimask-check.py "$RUNNER_TEMP/portrait.jpg" > feat4-out/check.txt 2>&1
+          echo "aimask-check rc=$?"; tail -n 25 feat4-out/check.txt
+          python feat4proof.py feat4-out > feat4-out/run.txt 2>&1
+          rc=$?
+          echo "feat4proof rc=$rc"; tail -n 40 feat4-out/run.txt
+          grep -q "VERDICT PASS" feat4-out/run.txt && grep -q "VERDICT: PASS" feat4-out/check.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: feat4-proof-win
+          path: feat4-out
+          if-no-files-found: ignore
+          retention-days: 3
