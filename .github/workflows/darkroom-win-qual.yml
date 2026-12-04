@@ -43,7 +43,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check pyzipper | Out-Null
           $pd = Join-Path $env:RUNNER_TEMP 'portraits'
-          python ci-bundle.py dec 1x-h37k94TG3nPEytWYEcsePEma77llDn . $pd
+          python ci-bundle.py dec 14ZkMU3yiSitSGtOJVrq-xiqlxi8Q2Jyq . $pd
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "DARKROOM_PORTRAIT_DIR=$pd" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
 
@@ -106,6 +106,48 @@ jobs:
         run: |
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\ci-retain-dist.ps1"
           exit 0
+
+      - name: Models inside the exe (the frozen app lists its own bundled resources)
+        if: always()
+        timeout-minutes: 8
+        run: |
+          $ok = $true
+          $log = 'darkroom\evidence\models-inside.txt'
+          Remove-Item $log -ErrorAction SilentlyContinue
+          foreach ($pair in @(@{tag='dist'; exe='retained\ElmohamdyDarkroom.exe'}, @{tag='portable'; exe='portable-out\Darkroom-Portable.exe'})) {
+            if (-not (Test-Path $pair.exe)) { "MISSING $($pair.exe)" | Out-File $log -Append -Encoding ascii; $ok = $false; continue }
+            $out = Join-Path (Get-Location) "darkroom\evidence\models-inside-$($pair.tag).json"
+            Remove-Item $out -ErrorAction SilentlyContinue
+            $p = Start-Process -FilePath (Resolve-Path $pair.exe) -ArgumentList @('--list-models','--out',$out) -PassThru -Wait
+            "== $($pair.tag) exe rc=$($p.ExitCode)" | Out-File $log -Append -Encoding ascii
+            if (Test-Path $out) { Get-Content $out -Raw | Out-File $log -Append -Encoding ascii } else { "no output file" | Out-File $log -Append -Encoding ascii }
+            if ($p.ExitCode -ne 0) { $ok = $false }
+          }
+          Get-Content $log -Raw
+          if (-not $ok) { throw 'a learned model is missing inside the packaged app' }
+
+      - name: Publish packages to gofile (anonymous links, extra exit path)
+        if: always()
+        timeout-minutes: 30
+        run: |
+          $links = @()
+          $srv = (Invoke-RestMethod -Uri 'https://api.gofile.io/servers' -TimeoutSec 60).data.servers[0].name
+          if (-not $srv) { throw 'gofile: no upload server' }
+          $summary = 'darkroom\evidence\gofile-links.txt'
+          Remove-Item $summary -ErrorAction SilentlyContinue
+          foreach ($f in @('retained\ElmohamdyDarkroom-dist.zip','portable-out\Darkroom-Portable.exe')) {
+            if (-not (Test-Path $f)) { "package missing: $f" | Out-File $summary -Append -Encoding ascii; continue }
+            $full = (Resolve-Path $f).Path
+            $raw = & curl.exe -s --max-time 1500 -F ("file=@" + $full) "https://$srv.gofile.io/contents/uploadfile"
+            $r = $null; try { $r = $raw | ConvertFrom-Json } catch { $r = $null }
+            $u = if ($r -and $r.data -and $r.data.downloadPage) { $r.data.downloadPage } else { 'upload failed: ' + [string]$raw }
+            "$f -> $u" | Out-File $summary -Append -Encoding ascii
+            if ($r -and $r.data -and $r.data.downloadPage) { $links += $u }
+          }
+          "## Windows packages (anonymous links, anyone with the link can download)" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          foreach ($l in $links) { "- $l" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8 }
+          Get-Content $summary -Raw
+          if ($links.Count -eq 0) { throw 'no package reached gofile' }
 
       - name: Installer smoke (optional)
         if: always() && (inputs.run_installer_smoke || github.event_name == 'push')

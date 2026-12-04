@@ -17,6 +17,30 @@ else:
     base = Path(__file__).resolve().parent
 sys.path.insert(0, str(base))
 
+if "--list-models" in sys.argv:
+    # Frozen proof: list the learned models the packaged app actually carries, and fail if one is missing.
+    _a = sys.argv
+    _out = _a[_a.index("--out") + 1] if "--out" in _a else ""
+    _want = {
+        "mobile_sam_image_encoder.onnx": 28157093,
+        "sam_mask_decoder_single.onnx": 16501323,
+        "selfie_multiclass_256x256.onnx": 16454477,
+        "version-RFB-320.onnx": 1270727,
+        "skyseg.onnx": 175997079,
+    }
+    _mdir = Path(base) / "darkroom" / "models"
+    _found = {}
+    for _n in _want:
+        _p = _mdir / _n
+        _found[_n] = _p.stat().st_size if _p.is_file() else None
+    _res = {"frozen": bool(getattr(sys, "frozen", False)), "modelsDir": str(_mdir),
+            "models": _found, "ok": all(_found[_n] == _want[_n] for _n in _want)}
+    _txt = json.dumps(_res, indent=1)
+    if _out:
+        Path(_out).write_text(_txt, encoding="utf-8")
+    print(_txt)
+    raise SystemExit(0 if _res["ok"] else 3)
+
 from darkroom.gui.app import main
 
 
