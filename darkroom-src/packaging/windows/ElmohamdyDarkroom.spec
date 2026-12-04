@@ -22,7 +22,19 @@ heif_datas, heif_binaries, heif_hiddenimports = collect_all("pillow_heif")
 # r272 AI select: onnxruntime native libs + the two MobileSAM ONNX models (downloaded hash-pinned by the CI script into darkroom/models/; not stored in git)
 ort_datas, ort_binaries, ort_hiddenimports = collect_all("onnxruntime")
 _models = _os.path.abspath(_os.path.join(SPECPATH, "..", "..", "darkroom", "models"))
-model_datas = [(_models, "darkroom/models")] if _os.path.isdir(_models) else []
+# r281: the exe is never built without its models. A missing or wrong-sized model fails the build here,
+# so a download or hash problem goes red instead of shipping an exe that cannot run the learned masks.
+_REQUIRED_MODELS = {
+    "mobile_sam_image_encoder.onnx": 28157093,
+    "sam_mask_decoder_single.onnx": 16501323,
+    "selfie_multiclass_256x256.onnx": 16454477,
+    "version-RFB-320.onnx": 1270727,
+    "skyseg.onnx": 175997079,
+}
+_missing = [n for n, sz in _REQUIRED_MODELS.items() if not _os.path.isfile(_os.path.join(_models, n)) or _os.path.getsize(_os.path.join(_models, n)) != sz]
+if _missing:
+    raise SystemExit("refusing to build without models: " + ", ".join(_missing))
+model_datas = [(_models, "darkroom/models")]
 
 a = Analysis(
     ["../../run_darkroom.py"],

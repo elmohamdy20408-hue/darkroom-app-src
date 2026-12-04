@@ -84,12 +84,18 @@ try {
   $status.steps.pipInstall = $rc; Save-Status; if ($rc -ne 0) { throw "pip install rc=$rc" }
   # r272 AI select: fetch the two MobileSAM ONNX models (hash-pinned; not stored in git) into darkroom\models so PyInstaller bundles them
   $mdir = Join-Path $Src 'darkroom\models'; New-Item -ItemType Directory -Force -Path $mdir | Out-Null
-  $aiModels = @(@{n='mobile_sam_image_encoder.onnx'; h='580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749'}, @{n='sam_mask_decoder_single.onnx'; h='93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d'})
+  $aiModels = @(
+    @{n='mobile_sam_image_encoder.onnx'; h='580f5fb648ea1062c0aabc26217aed56921985f03f0cbbd852bba81d760cc749'; u='https://huggingface.co/Acly/MobileSAM/resolve/main/'},
+    @{n='sam_mask_decoder_single.onnx'; h='93915fc7c993ab9d59ab8c9ccd3bce37f7509c81ab4150a74abd4d2abbd8570d'; u='https://huggingface.co/Acly/MobileSAM/resolve/main/'},
+    @{n='selfie_multiclass_256x256.onnx'; h='64ba8ecac03f4fbe06af2224c24bffe1e940405aa0a10db1ce54e37d05e0e670'; u='https://huggingface.co/kvntyyy/darkroom-models/resolve/main/'},
+    @{n='version-RFB-320.onnx'; h='34cd7e60aeff28744c657de7a3dc64e872d506741de66987f3426f2b79f88017'; u='https://media.githubusercontent.com/media/onnx/models/main/validated/vision/body_analysis/ultraface/models/'},
+    @{n='skyseg.onnx'; h='ab9c34c64c3d821220a2886a4a06da4642ffa14d5b30e8d5339056a089aa1d39'; u='https://huggingface.co/JianyuanWang/skyseg/resolve/main/'}
+  )
   $status.steps.aiModels = @()
   foreach ($m in $aiModels) {
     $dst = Join-Path $mdir $m.n; $got = ''
     for ($try = 1; $try -le 3; $try++) {
-      try { Invoke-WebRequest -UseBasicParsing -Uri ('https://huggingface.co/Acly/MobileSAM/resolve/main/' + $m.n) -OutFile $dst -TimeoutSec 300; $got = (Get-FileHash $dst -Algorithm SHA256).Hash.ToLower(); if ($got -eq $m.h) { break } } catch { $got = 'error: ' + $_.Exception.Message }
+      try { Invoke-WebRequest -UseBasicParsing -Uri ($m.u + $m.n) -OutFile $dst -TimeoutSec 900; $got = (Get-FileHash $dst -Algorithm SHA256).Hash.ToLower(); if ($got -eq $m.h) { break } } catch { $got = 'error: ' + $_.Exception.Message }
       Start-Sleep -Seconds (5 * $try)
     }
     $status.steps.aiModels += [ordered]@{name=$m.n; sha256=$got; match=($got -eq $m.h)}; Save-Status
