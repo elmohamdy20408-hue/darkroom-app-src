@@ -99,6 +99,39 @@ class ExportPlan:
     include_exif: bool = True               # sanitized subset, JPEG only
     include_gps: bool = False               # location: explicit opt-in only
     sequence_start: int = 1
+    fit: str = ""                           # "" | ig_portrait (1080x1350) | ig_square (1080x1080) | ig_story (1080x1920)
+    fit_mode: str = "crop"                  # crop (fill the frame, centre crop) | pad (whole photo, white borders)
+    screen_sharpen: bool = False            # light output sharpening for phone screens (after the resize)
+
+
+FIT_SIZES = {"ig_portrait": (1080, 1350), "ig_square": (1080, 1080), "ig_story": (1080, 1920)}
+
+
+def fit_to(img: Image.Image, fit: str, mode: str = "crop") -> Image.Image:
+    """Instagram-ready frame. crop: centre-crop to the frame's aspect ratio, then scale to the frame (a photo smaller than the
+    frame is scaled up to it). pad: the whole photo on a white canvas of the frame size (scaled down only)."""
+    if fit not in FIT_SIZES:
+        return img
+    tw, th = FIT_SIZES[fit]
+    if mode == "pad":
+        r = min(tw / img.width, th / img.height, 1.0)
+        im = img.resize((max(1, round(img.width * r)), max(1, round(img.height * r))), Image.LANCZOS) if r < 1.0 else img
+        canvas = Image.new("RGB", (tw, th), (255, 255, 255))
+        canvas.paste(im, ((tw - im.width) // 2, (th - im.height) // 2))
+        return canvas
+    ar = tw / th
+    if img.width / img.height > ar:
+        nw = round(img.height * ar); x = (img.width - nw) // 2; img = img.crop((x, 0, x + nw, img.height))
+    else:
+        nh = round(img.width / ar); y = (img.height - nh) // 2; img = img.crop((0, y, img.width, y + nh))
+    if img.size != (tw, th):
+        img = img.resize((tw, th), Image.LANCZOS)   # exact frame size; a smaller photo is scaled up (Lanczos)
+    return img
+
+
+def screen_sharpen(img: Image.Image) -> Image.Image:
+    from PIL import ImageFilter
+    return img.filter(ImageFilter.UnsharpMask(radius=0.8, percent=55, threshold=2))
 
 
 def _safe_part(s: str) -> str:
@@ -199,7 +232,13 @@ def export_one(img: Image.Image, plan: ExportPlan, photo_path: str, seq: int = 1
     """Write one already-sRGB image per the plan. Returns a receipt dict."""
     if plan.fmt not in SUPPORTED_FORMATS:
         raise ValueError(f"unsupported format: {plan.fmt}")
-    out = resize_for(img.convert("RGB"), plan.resize_long_edge)
+    out = img.convert("RGB")
+    if plan.fit:
+        out = fit_to(out, plan.fit, plan.fit_mode)
+    else:
+        out = resize_for(out, plan.resize_long_edge)
+    if plan.screen_sharpen:
+        out = screen_sharpen(out)
     ext = ".jpg" if plan.fmt == "JPEG" else ".png"
     base = Path(plan.folder) / (_safe_part(render_name(plan.name_template, photo_path, seq, when)) + ext)
     Path(plan.folder).mkdir(parents=True, exist_ok=True)
@@ -224,4 +263,5 @@ def export_one(img: Image.Image, plan: ExportPlan, photo_path: str, seq: int = 1
         "gps_included": bool(plan.include_gps and kwargs.get("exif")),
         "icc": "sRGB",
         "resized": out.size != img.size,
+        "fit": plan.fit or None,
     }
