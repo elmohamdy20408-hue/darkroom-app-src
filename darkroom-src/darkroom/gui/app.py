@@ -385,6 +385,13 @@ UI_STRINGS = {
     "wb_pick_partial": ("White balance set as far as the sliders go ({} K, tint {}); the colour is not fully neutral.", "تم ضبط توازن الأبيض حتى حدود المنزلقات ({} K، الصبغة {})؛ اللون ليس محايدًا تمامًا."),
     "wb_pick_bad": ("Cannot pick there: {}", "لا يمكن الاختيار هنا: {}"),
     "lib_cull": ("Cull mode", "وضع الفرز"),
+    "lib_best": ("Best of bursts", "افضل لقطة"),
+    "lib_best_tip": ("Finds near-identical shots (bursts) and suggests the sharpest, best-exposed frame of each. Eyes and expressions are not judged. Nothing is changed until you press a button.", "يجد اللقطات المتشابهة ويقترح الاحدّ والافضل اضاءة من كل مجموعة. لا يحكم على العيون او التعابير. لا يتغير شيء الا بعد الضغط على زر."),
+    "best_title": ("Best of bursts", "افضل لقطة من كل مجموعة"),
+    "best_none": ("No bursts found: every photo looks like a different shot.", "لا توجد لقطات متتابعة متشابهة."),
+    "best_pick": ("Best = Pick", "الافضل = اختيار"),
+    "best_pick_rej": ("Best = Pick, others = Reject", "الافضل = اختيار والباقي = رفض"),
+    "best_head": ("{0} burst(s), {1} photos. Best frame shown for each.", "{0} مجموعة، {1} صورة. تظهر افضل لقطة لكل مجموعة."),
     "lib_cull_tip": ("Full-screen culling: one photo at a time, keys only. Shows a focus score.", "فرز بملء الشاشة: صورة واحدة كل مرة بالمفاتيح فقط. يعرض درجة الحدة."),
     "mask_ai_snap": ("Snap edge to image", "الصاق الحافة بحواف الصورة"),
     "mask_ai_click": ("Click object to select", "انقر على العنصر لتحديده"),
@@ -744,6 +751,10 @@ class MainWindow(QMainWindow):
         self.lib_cull_btn.setToolTip(ui_tr("lib_cull_tip", getattr(self, "lang", "en"))); self.lib_cull_btn.clicked.connect(self._open_cull)
         self._lib_tr.append((self.lib_cull_btn, "lib_cull"))
         _fr.addWidget(self.lib_cull_btn)
+        self.lib_best_btn = QPushButton(ui_tr("lib_best", getattr(self, "lang", "en"))); self.lib_best_btn.setObjectName("libBest")
+        self.lib_best_btn.setToolTip(ui_tr("lib_best_tip", getattr(self, "lang", "en"))); self.lib_best_btn.clicked.connect(self._best_of)
+        self._lib_tr.append((self.lib_best_btn, "lib_best"))
+        _fr.addWidget(self.lib_best_btn)
         self.lib_fixclip_btn = QPushButton(ui_tr("lib_fixclip", getattr(self, "lang", "en"))); self.lib_fixclip_btn.setObjectName("libFixClip")
         self.lib_fixclip_btn.setToolTip(ui_tr("view_fixclip_tip", getattr(self, "lang", "en"))); self.lib_fixclip_btn.clicked.connect(self._lib_fix_clipping)
         self._lib_tr.append((self.lib_fixclip_btn, "lib_fixclip"))
@@ -3225,6 +3236,58 @@ class MainWindow(QMainWindow):
         dlg.showMaximized()
         dlg.exec()
         self._lib_refresh_labels()
+
+    def _best_of(self):
+        """Best of bursts: group near-identical neighbours in the library (current filter respected) and suggest the best frame of each."""
+        from .. import bestof, cull, formats
+        from PIL import ImageOps
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox
+        paths = [self.library_grid.item(j).data(Qt.UserRole) for j in range(self.library_grid.count()) if not self.library_grid.item(j).isHidden()]
+        if not paths:
+            paths = [p for p in (self.filmstrip.item(j).data(Qt.UserRole) for j in range(self.filmstrip.count())) if p]
+        if len(paths) < 2:
+            self.statusBar().showMessage(ui_tr("best_none", self.lang)); return
+        def _load(p):
+            im = ImageOps.exif_transpose(formats.load_any(p)).convert("RGB"); im.thumbnail((1000, 1000)); return im
+        def _prog(i, n):
+            self.statusBar().showMessage("%s %d/%d" % (ui_tr("best_title", self.lang), i, n)); QApplication.processEvents()
+        try:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            groups = bestof.group(paths, _load, lambda p, im: cull.sharpness(im), progress=_prog)
+        finally:
+            QApplication.restoreOverrideCursor()
+        groups = [g for g in groups if len(g["paths"]) > 1]
+        self._best_groups = groups
+        if not groups:
+            self.statusBar().showMessage(ui_tr("best_none", self.lang)); return
+        dlg = QDialog(self); dlg.setWindowTitle(ui_tr("best_title", self.lang)); v = QVBoxLayout(dlg)
+        head = QLabel(ui_tr("best_head", self.lang).format(len(groups), sum(len(g["paths"]) for g in groups))); v.addWidget(head)
+        for g in groups[:60]:
+            row = QHBoxLayout()
+            try:
+                pic = QLabel(); pic.setPixmap(to_qpixmap(_letterbox(_load(g["best"]), PRESET_THUMB_W, PRESET_THUMB_H))); row.addWidget(pic)
+            except Exception:
+                pass
+            row.addWidget(QLabel("%s  (%d)" % (os.path.basename(g["best"]), len(g["paths"]))), 1); v.addLayout(row)
+        self._best_btn_pick = QPushButton(ui_tr("best_pick", self.lang)); self._best_btn_pick.setObjectName("accent")
+        self._best_btn_both = QPushButton(ui_tr("best_pick_rej", self.lang))
+        self._best_btn_pick.clicked.connect(lambda _c=False, d=dlg: self._best_apply(False, d))
+        self._best_btn_both.clicked.connect(lambda _c=False, d=dlg: self._best_apply(True, d))
+        _b = QHBoxLayout(); _b.addWidget(self._best_btn_pick); _b.addWidget(self._best_btn_both); v.addLayout(_b)
+        self._best_dlg = dlg; dlg.show()
+
+    def _best_apply(self, reject_others, dlg):
+        """Flag only: library Pick on each best frame (and Reject on the others when asked). Photos and edits are never touched."""
+        best, rest = [], []
+        for g in self._best_groups:
+            best.append(g["best"]); rest += [p for p in g["paths"] if p != g["best"]]
+        library.set_flags(best, "pick")
+        if reject_others and rest:
+            library.set_flags(rest, "reject")
+        self._lib_refresh_labels()
+        self.statusBar().showMessage("Best of bursts: %d pick(s)%s" % (len(best), (", %d reject(s)" % len(rest)) if reject_others else ""))
+        try: dlg.close()
+        except Exception: pass
 
     def _lib_target_paths(self):
         """Selected library tiles; if none, the open photo."""
