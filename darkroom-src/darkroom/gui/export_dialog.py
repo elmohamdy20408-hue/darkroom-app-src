@@ -51,6 +51,14 @@ class ExportDialog(QDialog):
         self.long_edge.setSuffix(" px")
         form.addRow("Long edge", self.long_edge)
 
+        self.fit = QComboBox()
+        self.fit.addItem("None (use long edge)", ""); self.fit.addItem("Instagram portrait 4:5 (1080x1350)", "ig_portrait")
+        self.fit.addItem("Instagram square 1:1 (1080x1080)", "ig_square"); self.fit.addItem("Instagram story 9:16 (1080x1920)", "ig_story")
+        form.addRow("Instagram", self.fit)
+        self.fit_mode = QComboBox(); self.fit_mode.addItem("Fill the frame (centre crop)", "crop"); self.fit_mode.addItem("Whole photo (white borders)", "pad")
+        form.addRow("Frame", self.fit_mode)
+        self.sharpen = QCheckBox("Sharpen for phone screens (light)")
+        form.addRow("", self.sharpen)
         self.exif = QCheckBox("Include camera metadata (make, model, date, exposure)")
         self.exif.setChecked(True)
         form.addRow("Metadata", self.exif)
@@ -72,6 +80,7 @@ class ExportDialog(QDialog):
         self.buttons.rejected.connect(self.reject)
         lay.addWidget(self.buttons)
 
+        self.fit.currentIndexChanged.connect(lambda *_: self.long_edge.setEnabled(not self.fit.currentData()))
         for w in (self.template, self.fmt, self.long_edge, self.folder_edit):
             if isinstance(w, QLineEdit):
                 w.textChanged.connect(self._update_preview)
@@ -97,6 +106,9 @@ class ExportDialog(QDialog):
             resize_long_edge=self.long_edge.value() or None,
             include_exif=self.exif.isChecked(),
             include_gps=self.gps.isChecked(),
+            fit=self.fit.currentData() or "",
+            fit_mode=self.fit_mode.currentData() or "crop",
+            screen_sharpen=self.sharpen.isChecked(),
         )
 
     def _update_preview(self, *_):
