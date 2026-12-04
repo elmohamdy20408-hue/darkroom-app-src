@@ -1,5 +1,5 @@
 # Darkroom macOS arm64 build on GitHub Actions free runners (public repo, no secrets, no personal photos). One commit to .github/trigger/mac-flow.txt = one run. Tries several Apple Silicon runner labels in parallel; any one that is available produces the package.
-# Five learned ONNX models are fetched with pinned SHA-256 hashes and bundled into the app; a separate step then proves from inside the packaged app that all five are present and goes red if one is missing. The package is uploaded to gofile anonymously and the link is printed in the job summary.
+# Five learned ONNX models are fetched with pinned SHA-256 hashes and bundled into the app; a separate step then proves from inside the packaged app that all five are present, and also reads the shadow-overlay count and the preset count from the app itself (53 overlays, 300 presets), going red if any of it is missing. The package is uploaded to gofile anonymously and the link is printed in the job summary.
 # The 53 shadow overlays and the third-party preset libraries are not in this public repo: they arrive in an AES bundle (ciphertext link-only on Drive, key in the DR_KEY secret). This bundle holds no photos.
 name: darkroom-mac-arm64
 
@@ -22,8 +22,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
-            arch: arm64
           - runner: macos-26
             arch: arm64
     runs-on: ${{ matrix.runner }}
@@ -133,10 +131,14 @@ jobs:
               print(" ", n, models.get(n), "expected", want[n])
               if models.get(n) != want[n]:
                   bad.append(n)
+          print("shadow overlays", d.get("shadowOverlays"), "expected 53", d.get("shadowDir"))
+          print("presets", d.get("presets"), "expected 300", d.get("presetsDir"))
           print("ok", d.get("ok"))
-          if p.returncode != 0 or d.get("frozen") is not True or not d.get("ok") or bad:
-              print("VERDICT FAIL: a learned model is missing inside the packaged app:", bad); raise SystemExit(1)
-          print("VERDICT PASS: all five learned models are inside the packaged app")
+          assets_ok = d.get("shadowOverlays") == 53 and d.get("presets") == 300
+          if p.returncode != 0 or d.get("frozen") is not True or not d.get("ok") or bad or not assets_ok:
+              print("VERDICT FAIL: the packaged app is missing models or assets:", bad,
+                    "overlays", d.get("shadowOverlays"), "presets", d.get("presets")); raise SystemExit(1)
+          print("VERDICT PASS: five learned models, 53 shadow overlays and 300 presets are inside the packaged app")
           PY
       - name: Publish the Mac package to gofile (anonymous link in the job summary)
         if: always()
