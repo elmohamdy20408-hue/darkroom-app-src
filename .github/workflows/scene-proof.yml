@@ -1,0 +1,47 @@
+# Auto skin / auto sky mask proof on Windows: real buttons, local Exposure, Create mask layer, change inside vs outside the mask measured. One commit to .github/trigger/sceneproof.txt = one run.
+name: scene-proof
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/trigger/sceneproof.txt']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scene-proof:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Auto-look proof
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check -r darkroom-src/requirements.txt > pip.txt 2>&1; echo "pip rc=$?"
+          curl -fsSL --max-time 120 --retry 3 -A "darkroom-test/1.0" -o "$RUNNER_TEMP/portrait.jpg" "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/%22Anas%C3%ADn_Moan%C3%ADna%2C_11.05.20%2C_Radolfzell%2C_Deutschland.jpg%22.jpg/1920px-%22Anas%C3%ADn_Moan%C3%ADna%2C_11.05.20%2C_Radolfzell%2C_Deutschland.jpg%22.jpg"
+          curl -fsSL --max-time 120 --retry 3 -A "darkroom-test/1.0" -o "$RUNNER_TEMP/landscape.jpg" "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/2013_Cogden_Bridge.jpg/1920px-2013_Cogden_Bridge.jpg"
+          ls -l "$RUNNER_TEMP"/portrait.jpg "$RUNNER_TEMP"/landscape.jpg
+          export DARKROOM_PORTRAIT="$RUNNER_TEMP/portrait.jpg" DARKROOM_LANDSCAPE="$RUNNER_TEMP/landscape.jpg"
+          mkdir -p scene-out
+          set +e
+          python sceneproof.py scene-out > scene-run.txt 2>&1
+          rc=$?
+          echo "sceneproof rc=$rc"
+          tail -n 40 scene-run.txt
+          # The proof's own contract decides pass/fail: PySide6 on Windows can crash in
+          # process teardown AFTER the verified PASS (observed: exit 139 post-"done").
+          grep -q "VERDICT PASS" scene-run.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scene-proof-win
+          path: scene-out
+          if-no-files-found: ignore
+          retention-days: 3
