@@ -43,7 +43,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check pyzipper | Out-Null
           $pd = Join-Path $env:RUNNER_TEMP 'portraits'
-          python ci-bundle.py dec 14ZkMU3yiSitSGtOJVrq-xiqlxi8Q2Jyq . $pd
+          python ci-bundle.py dec 1kf4eizSKbPDn8LrY4s7fh4MVAeN142dR . $pd
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "DARKROOM_PORTRAIT_DIR=$pd" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
 
@@ -114,11 +114,12 @@ jobs:
           $ok = $true
           $log = 'darkroom\evidence\models-inside.txt'
           Remove-Item $log -ErrorAction SilentlyContinue
-          foreach ($pair in @(@{tag='dist'; exe='retained\ElmohamdyDarkroom.exe'}, @{tag='portable'; exe='portable-out\Darkroom-Portable.exe'})) {
+          foreach ($pair in @(@{tag='dist'; exe='dist\ElmohamdyDarkroom\ElmohamdyDarkroom.exe'}, @{tag='portable'; exe='portable-out\Darkroom-Portable.exe'})) {
             if (-not (Test-Path $pair.exe)) { "MISSING $($pair.exe)" | Out-File $log -Append -Encoding ascii; $ok = $false; continue }
             $out = Join-Path (Get-Location) "darkroom\evidence\models-inside-$($pair.tag).json"
             Remove-Item $out -ErrorAction SilentlyContinue
-            $p = Start-Process -FilePath (Resolve-Path $pair.exe) -ArgumentList @('--list-models','--out',$out) -PassThru -Wait
+            $p = Start-Process -FilePath (Resolve-Path $pair.exe) -ArgumentList @('--list-models','--out',$out) -PassThru
+            if (-not $p.WaitForExit(180000)) { & taskkill.exe /PID $p.Id /T /F | Out-Null; "== $($pair.tag) TIMEOUT after 180s (killed)" | Out-File $log -Append -Encoding ascii; $ok = $false; continue }
             "== $($pair.tag) exe rc=$($p.ExitCode)" | Out-File $log -Append -Encoding ascii
             if (Test-Path $out) { Get-Content $out -Raw | Out-File $log -Append -Encoding ascii } else { "no output file" | Out-File $log -Append -Encoding ascii }
             if ($p.ExitCode -ne 0) { $ok = $false }
