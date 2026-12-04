@@ -399,6 +399,8 @@ UI_STRINGS = {
     "mask_show": ("Show mask", "اظهار القناع"),
     "mask_pick": ("Pick colour from image", "التقاط اللون من الصورة"),
     "mask_add_comp": ("Add component", "إضافة مكون"),
+    "mask_add_skin": ("Auto skin", "بشرة تلقائي"),
+    "mask_add_sky": ("Auto sky", "سماء تلقائي"),
     "mask_remove_comp": ("Remove last", "حذف الأخير"),
     "mask_create": ("Create mask layer", "إنشاء طبقة قناع"),
     "mask_hue": ("Hue", "الصبغة"),
@@ -1541,6 +1543,12 @@ class MainWindow(QMainWindow):
         self.mask_rm_btn.setAccessibleName("Remove last mask component"); self._local_tr.append((self.mask_rm_btn, "mask_remove_comp", False))
         self.mask_rm_btn.clicked.connect(self._mask_remove_component)
         _brow.addWidget(self.mask_add_btn); _brow.addWidget(self.mask_rm_btn); mk.addLayout(_brow)
+        _srow = QHBoxLayout()
+        for _kind, _tk, _on in (("skin", "mask_add_skin", "maskAutoSkin"), ("sky", "mask_add_sky", "maskAutoSky")):
+            _b = QPushButton(ui_tr(_tk, getattr(self, "lang", "en"))); _b.setObjectName(_on); _b.setAccessibleName("Add " + _kind + " mask component")
+            self._local_tr.append((_b, _tk, False)); _b.clicked.connect(lambda _c=False, k=_kind: self._mask_add_scene(k))
+            setattr(self, "mask_auto_" + _kind + "_btn", _b); _srow.addWidget(_b)
+        mk.addLayout(_srow)
         self.mask_create_btn = QPushButton(ui_tr("mask_create", getattr(self, "lang", "en"))); self.mask_create_btn.setObjectName("maskCreate")
         self.mask_create_btn.setAccessibleName("Create mask layer"); self._local_tr.append((self.mask_create_btn, "mask_create", False))
         self.mask_create_btn.clicked.connect(self._mask_create_layer)
@@ -2082,8 +2090,8 @@ class MainWindow(QMainWindow):
 
     # ---- masks (r272) -----------------------------------------------------
     _MASK_PAGES = {"color": 0, "lum": 1, "radial": 2, "linear": 3, "ai": 4}
-    _MASK_NAMES = {"color": "colour range", "lum": "luminosity", "radial": "radial", "linear": "linear", "ai": "AI select"}
-    _MASK_KIND_LABEL = {"color": "colour", "luminosity": "luminosity", "radial": "radial", "linear": "linear", "ai": "AI select"}
+    _MASK_NAMES = {"color": "colour range", "lum": "luminosity", "radial": "radial", "linear": "linear", "ai": "AI select", "skin": "auto skin", "sky": "auto sky"}
+    _MASK_KIND_LABEL = {"color": "colour", "luminosity": "luminosity", "radial": "radial", "linear": "linear", "ai": "AI select", "skin": "auto skin", "sky": "auto sky"}
 
     def _mask_kind_set(self, key):
         self.mask_kind = key
@@ -2209,6 +2217,17 @@ class MainWindow(QMainWindow):
         if sp is None:
             return                           # AI select: click the object instead
         self.mask_pending.append(sp)
+        self._mask_pending_refresh()
+
+    def _mask_add_scene(self, kind):
+        """Auto skin / auto sky: add the heuristic mask (darkroom.scenemask) as a pending component."""
+        if self.source is None:
+            return
+        sp = {"kind": kind, "op": self.mask_op}
+        if self.mask_invert_cb.isChecked():
+            sp["invert"] = True
+        self.mask_pending.append(sp)
+        self.statusBar().showMessage("Auto %s: component %d added (%s)" % (kind, len(self.mask_pending), self.mask_op))
         self._mask_pending_refresh()
 
     def _mask_remove_component(self):
