@@ -40,12 +40,13 @@ _sessions: dict[str, object] = {}
 
 
 class NeedsDownload(Exception):
-    """Raised when the sky model is not on disk yet. The caller shows the size and offers the download."""
+    """Raised when a model is not on disk yet. The caller shows the size and offers the download."""
 
-    def __init__(self, bytes_: int = SKY_BYTES, url: str = SKY_URL):
+    def __init__(self, bytes_: int = SKY_BYTES, url: str = SKY_URL, label: str = "sky"):
         self.bytes = bytes_
         self.url = url
-        super().__init__("sky model not downloaded yet (%.1f MB)" % (bytes_ / 1e6))
+        self.label = label
+        super().__init__("%s model not downloaded yet (%.1f MB)" % (label, bytes_ / 1e6))
 
 
 def model_dir() -> Path:
@@ -83,6 +84,7 @@ def onnx_available() -> bool:
 
 
 def model_ready(kind: str) -> bool:
+    kind = _model_key(kind)
     p = model_file(kind)
     return p.exists() and p.stat().st_size == MODEL_INFO[kind][2]
 
@@ -131,8 +133,17 @@ MODEL_INFO = {
 }
 
 
+_SEG_MODEL = {"skin": "selfie", "hair": "selfie", "clothes": "selfie"}
+
+
+def _model_key(kind: str) -> str:
+    """skin / hair / clothes are three classes of the one selfie multiclass model."""
+    return _SEG_MODEL.get(kind, kind)
+
+
 def model_file(kind: str) -> Path:
     """Where a model lives: the bundled copy inside the package if it is there, else the cache directory."""
+    kind = _model_key(kind)
     name = MODEL_INFO[kind][0]
     bundled = Path(__file__).with_name("models") / name
     if bundled.exists() and bundled.stat().st_size == MODEL_INFO[kind][2]:
@@ -143,6 +154,7 @@ def model_file(kind: str) -> Path:
 def fetch_model(kind: str, progress=None) -> Path:
     """Fetch a model once with a size + SHA-256 check. Bundled builds never get here."""
     import urllib.request
+    kind = _model_key(kind)
     name, sha, nbytes, url = MODEL_INFO[kind]
     p = model_file(kind)
     if p.exists() and p.stat().st_size == nbytes and _sha256(p) == sha:
@@ -175,12 +187,13 @@ def fetch_model(kind: str, progress=None) -> Path:
 
 def _session(kind: str):
     import onnxruntime as ort
+    kind = _model_key(kind)
     with _lock:
         s = _sessions.get(kind)
         if s is None:
             path = model_file(kind)
             if not (path.exists() and path.stat().st_size == MODEL_INFO[kind][2]):
-                raise NeedsDownload(MODEL_INFO[kind][2], MODEL_INFO[kind][3])
+                raise NeedsDownload(MODEL_INFO[kind][2], MODEL_INFO[kind][3], kind)
             s = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
             _sessions[kind] = s
         return s
