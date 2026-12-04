@@ -1,0 +1,26 @@
+Bundled model files in this directory
+=====================================
+
+selfie_multiclass_256x256.onnx
+  MediaPipe Multiclass Selfie Segmentation (256x256, float32)
+  Source: https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite
+  ONNX export: https://huggingface.co/kvntyyy/darkroom-models
+  Licence: Apache License 2.0
+  SHA-256: 64ba8ecac03f4fbe06af2224c24bffe1e940405aa0a10db1ce54e37d05e0e670
+  Bytes:   16454477
+  Classes: 0 background, 1 hair, 2 body-skin, 3 face-skin, 4 clothes, 5 others
+
+version-RFB-320.onnx
+  Ultra-Light-Fast-Generic-Face-Detector-1MB (RFB-320)
+  Source: https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB (ONNX export from onnx/models)
+  Licence: MIT
+  SHA-256: 34cd7e60aeff28744c657de7a3dc64e872d506741de66987f3426f2b79f88017
+  Bytes:   1270727
+  Used only as a face seed: it lets Auto skin find a face on monochrome, sepia and blown-highlight photos
+  where the colour-based segmenter returns nothing.
+
+Not bundled (downloaded once, on first use, with a SHA-256 check):
+  skyseg.onnx  U^2-Net sky segmentation, MIT, xiongzhu666/Sky-Segmentation-and-Post-processing,
+  ONNX export https://huggingface.co/JianyuanWang/skyseg
+  SHA-256: ab9c34c64c3d821220a2886a4a06da4642ffa14d5b30e8d5339056a089aa1d39
+  Bytes:   175997079
