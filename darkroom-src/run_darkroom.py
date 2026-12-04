@@ -18,7 +18,8 @@ else:
 sys.path.insert(0, str(base))
 
 if "--list-models" in sys.argv:
-    # Frozen proof: list the learned models the packaged app actually carries, and fail if one is missing.
+    # Frozen proof: list what the packaged app actually carries - the five learned models, the shadow
+    # overlay set and the presets - and fail if any of them is missing or the count is wrong.
     _a = sys.argv
     _out = _a[_a.index("--out") + 1] if "--out" in _a else ""
     _want = {
@@ -33,8 +34,33 @@ if "--list-models" in sys.argv:
     for _n in _want:
         _p = _mdir / _n
         _found[_n] = _p.stat().st_size if _p.is_file() else None
-    _res = {"frozen": bool(getattr(sys, "frozen", False)), "modelsDir": str(_mdir),
-            "models": _found, "ok": all(_found[_n] == _want[_n] for _n in _want)}
+    # Shadow overlays: darkroom.shadows resolves its set next to its own module inside the bundle.
+    _shadow_dir = ""
+    try:
+        from darkroom import shadows as _shadows
+        _shadow_ids = _shadows.list_ids()
+        _shadow_dir = str(_shadows.shadow_dir())
+    except Exception:
+        _shadow_ids = []
+    # Presets: the same library files the window loads (series-*.json and library-*.json).
+    try:
+        import darkroom as _dr
+        _plib = Path(_dr.__file__).resolve().parents[1] / "presets_lib"
+    except Exception:
+        _plib = Path(base) / "presets_lib"
+    _presets = 0
+    for _pat in ("series-*.json", "library-*.json"):
+        for _f in sorted(_plib.glob(_pat)):
+            try:
+                _presets += len(json.loads(_f.read_text(encoding="utf-8")).get("presets") or [])
+            except Exception:
+                pass
+    _want_shadows, _want_presets = 53, 300
+    _models_ok = all(_found[_n] == _want[_n] for _n in _want)
+    _res = {"frozen": bool(getattr(sys, "frozen", False)), "modelsDir": str(_mdir), "models": _found,
+            "shadowOverlays": len(_shadow_ids), "shadowDir": _shadow_dir,
+            "presets": _presets, "presetsDir": str(_plib),
+            "ok": _models_ok and len(_shadow_ids) == _want_shadows and _presets == _want_presets}
     _txt = json.dumps(_res, indent=1)
     if _out:
         Path(_out).write_text(_txt, encoding="utf-8")
