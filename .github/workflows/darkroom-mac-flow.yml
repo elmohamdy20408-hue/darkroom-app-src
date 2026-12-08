@@ -39,7 +39,7 @@ jobs:
           DR_KEY: ${{ secrets.DR_KEY }}
         run: |
           python3 -m pip install --disable-pip-version-check pyzipper > /dev/null
-          python3 ci-bundle.py dec 1QE10VGJhPGI9Y8VGPPmkRrHd-wl5HRLZ . "$RUNNER_TEMP/portraits"
+          python3 ci-bundle.py dec 1YV8B8SdaJGT4NFLvX0RA-zLIo5x45P2w . "$RUNNER_TEMP/portraits"
           n=$(find darkroom-src/darkroom/assets/shadows -name '*.png' | wc -l | tr -d ' ')
           echo "shadow pngs in the tree: $n"
           if [ "$n" != "53" ]; then echo 'VERDICT FAIL: the shadow overlay set did not arrive'; exit 1; fi
