@@ -2927,7 +2927,17 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         self._push_history(ui_tr("hist_preset", self.lang).format(name), key="hist_preset", args=(name,))
-        self.statusBar().showMessage(ui_tr("status_preset", self.lang).format(name))
+        _msg = ui_tr("status_preset", self.lang).format(name)
+        try:
+            _notes = lrrender.unapplied_profile_notes(self.base_settings)
+        except Exception:
+            _notes = []
+        if _notes:
+            # a profile the preset asked for was not applied: say it out loud
+            _msg = _msg + "  -  " + _notes[0]
+            print("preset %s: %s" % (name, _notes[0]), flush=True)
+        self.statusBar().showMessage(_msg)
+
         self._render_interactive()
 
     def _import_preset(self):
