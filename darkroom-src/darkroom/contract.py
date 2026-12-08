@@ -69,6 +69,17 @@ ERROR_CODES = ("OUT_OF_RANGE", "UNKNOWN_FIELD", "TYPE_MISMATCH")
 CONTRACT_VERSION = "1.0.0"
 
 
+def _renderer_fields() -> frozenset:
+    """Fields the render engine actually honours (lazy: no import cycle)."""
+    from .lrrender import IMPLEMENTED_FIELDS
+    return IMPLEMENTED_FIELDS
+
+
+def unknown_to_renderer() -> set:
+    """Fields the contract table claims but the renderer does not honour."""
+    return set(CONTRACT) - set(_renderer_fields())
+
+
 def _validate_point_list(v) -> str | None:
     """Check a point list: >= 2 points [x, y], ints 0..255, x ascending."""
     if not isinstance(v, (list, tuple)):
@@ -109,6 +120,15 @@ def validate_settings(settings: dict) -> dict | None:
                 details[k] = why
             continue
         if k not in CONTRACT:
+            # The renderer honours far more fields than this table lists (white
+            # balance, colour grading, split toning, vignette, detail, effects).
+            # Calling those "unknown" was a lie; a field the engine implements is
+            # accepted here, and only a field nobody implements is rejected.
+            if k in _renderer_fields():
+                if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+                    if not isinstance(v, str):
+                        details[k] = "expected number or string"
+                continue
             details[k] = "unknown field"
             continue
         typ, lo, hi, _neutral, _ver = CONTRACT[k]
