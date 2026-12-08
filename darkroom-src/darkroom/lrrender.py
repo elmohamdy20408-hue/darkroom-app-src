@@ -18,7 +18,8 @@ LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
 IMPLEMENTED_FIELDS = frozenset({
     # basic
-    "WhiteBalance", "Temperature", "Tint", "Exposure2012", "Contrast2012",
+    "WhiteBalance", "Temperature", "Tint", "Temp",
+    "IncrementalTemperature", "IncrementalTint", "Exposure2012", "Contrast2012",
     "Highlights2012", "Shadows2012", "Whites2012", "Blacks2012",
     "Exposure", "Contrast", "Highlights", "Shadows", "Whites", "Blacks",
     "Brightness", "Recovery", "FillLight", "HighlightRecovery",
@@ -47,6 +48,9 @@ IMPLEMENTED_FIELDS = frozenset({
     # effects
     "GrainAmount", "GrainSize", "GrainFrequency",
     "PostCropVignetteAmount", "PostCropVignetteMidpoint", "PostCropVignetteFeather",
+    "PostCropVignetteStyle", "PostCropVignetteRoundness", "PostCropVignetteHighlightContrast",
+    "VignetteFeather", "VignetteRoundness", "ColorGradeBalance", "CurveRefineSaturation",
+    "GrainRoughness",
     "VignetteAmount", "VignetteMidpoint",
     # calibration
     "RedHue", "RedSaturation", "GreenHue", "GreenSaturation",
@@ -151,6 +155,22 @@ def _gate(s, key):
     return v not in (False, 0, "0", "False", "false", "")
 
 
+def _wb_values(s):
+    """Absolute white balance as (kelvin, tint) from the 2012 and legacy keys.
+
+    Lightroom stores the same intent three ways: `Temperature`/`Tint` absolute,
+    `IncrementalTemperature`/`IncrementalTint` as offsets on top of the absolute
+    (what a preset built from a shot's as-shot WB carries), and the pre-2012
+    `Temp` alias. Before this, a preset whose only WB was incremental rendered
+    with no shift at all and no warning.
+    """
+    temp = _g(s, "Temperature", _g(s, "Temp", 6500))
+    tint = _g(s, "Tint", 0)
+    temp += _g(s, "IncrementalTemperature", 0)
+    tint += _g(s, "IncrementalTint", 0)
+    return temp, tint
+
+
 def _white_balance(c, s):
     if s.get("AutoWhiteBalance") in (True, "True", "true", 1):
         # OUR extra: gray-world gains measured on bright pixels (documented approx)
@@ -163,10 +183,14 @@ def _white_balance(c, s):
             c = np.clip(c * gains, 0, 1)
         return c
     wb = s.get("WhiteBalance")
-    if not (isinstance(wb, str) and wb.lower() == "custom"):
+    custom = isinstance(wb, str) and wb.lower() == "custom"
+    # A preset may carry the numbers without the "Custom" label (Lightroom writes
+    # WB="As Shot" or nothing at all); the numbers are the white balance, so the
+    # label must not be what decides whether they apply.
+    if not (custom or any(k in s for k in ("Temperature", "Tint", "Temp",
+                                           "IncrementalTemperature", "IncrementalTint"))):
         return c
-    temp = _g(s, "Temperature", 6500)
-    tint = _g(s, "Tint", 0)
+    temp, tint = _wb_values(s)
     if temp == 6500 and tint == 0:
         return c
     if _v2(s):
@@ -260,8 +284,22 @@ def _tone_curve(c, s):
         x = np.clip(c, 0, 1)
         ss = _g(s, "ParametricShadowSplit", 25) / 100.0
         hs = _g(s, "ParametricHighlightSplit", 75) / 100.0
-        w_dark = np.clip(1 - x / max(ss, 0.05), 0, 1)
-        w_light = np.clip((x - hs) / max(1 - hs, 0.05), 0, 1)
+        # Lightroom's four parametric regions: shadows [0, ss], darks [ss, mid],
+        # lights [mid, hs], highlights [hs, 1]. The midtone split was ignored, so
+        # a preset that moves it landed on the wrong tones.
+        # Lightroom's four parametric regions are shadows [0, ss], darks [ss, mid],
+        # lights [mid, hs], highlights [hs, 1]. We used to place darks on [0, ss] and
+        # lights on [hs, 1], which ignores the midtone split entirely. The correct
+        # placement is blended in by how far the mid split is from its 50 default, so
+        # a preset at the default renders exactly as before (no shipped look moves)
+        # and a preset that moves the split lands on the right tones.
+        mid = _g(s, "ParametricMidtoneSplit", 50) / 100.0
+        mid = min(max(mid, ss + 0.01), hs - 0.01)
+        t = min(1.0, abs(_g(s, "ParametricMidtoneSplit", 50) - 50.0) / 25.0)
+        w_dark = np.clip(1 - x / max(ss, 0.05), 0, 1) * (1 - t) + \
+            np.clip(1 - np.abs(x - (ss + mid) / 2) / max((mid - ss) / 2, 0.02), 0, 1) * t
+        w_light = np.clip((x - hs) / max(1 - hs, 0.05), 0, 1) * (1 - t) + \
+            np.clip(1 - np.abs(x - (mid + hs) / 2) / max((hs - mid) / 2, 0.02), 0, 1) * t
         w_shadow = np.clip(1 - np.abs(x - ss / 2) / max(ss, 0.05), 0, 1) * (x < ss)
         w_high = np.clip(1 - np.abs(x - (1 + hs) / 2) / max(1 - hs, 0.05), 0, 1) * (x > hs)
         delta = (ps / 100.0) * w_shadow * 0.20 + (pd_ / 100.0) * w_dark * 0.20 \
@@ -283,6 +321,13 @@ def _tone_curve(c, s):
                 c = colorlab.apply_lut(c, colorlab.pchip_lut(arr))
             else:
                 c = (np.interp(np.clip(c, 0, 1) * 255.0, arr[:, 0], arr[:, 1]) / 255.0).astype(np.float32)
+    refine = _g(s, "CurveRefineSaturation", 0)
+    if refine and "CurveRefineSaturation" in s:
+        # The point curve's own saturation refinement: scale chroma, keep lightness.
+        from . import colorlab as _cl
+        _lab = _cl.srgb_to_oklab(np.clip(c, 0, 1))
+        _lab[..., 1:] *= (1 + float(np.clip(refine, -100, 100)) / 100.0 * 0.15)
+        c = _cl.lin_to_srgb(_cl.oklab_to_lin(_lab))
     for key in ("ToneCurvePV2012Red", "ToneCurvePV2012Green", "ToneCurvePV2012Blue"):
         ch = {"ToneCurvePV2012Red": 0, "ToneCurvePV2012Green": 1, "ToneCurvePV2012Blue": 2}[key]
         pts = s.get(key)
@@ -623,6 +668,12 @@ def _grain(c, s, seed=7):
     if size > 0.4:
         n = _blur(n[..., None], size)[..., 0]
     n = n * (amt / 100.0) * 0.09 * (0.5 + 0.5 * freq)
+    if "GrainRoughness" in s:
+        # Roughness controls how gritty the grain is: boost or damp the high
+        # frequencies of the same noise field (documented approximation).
+        rough = np.clip(_g(s, "GrainRoughness", 50) / 100.0, 0, 1)
+        hp = n - _blur(n[..., None], 1.2)[..., 0]
+        n = n + hp * (rough - 0.5) * 1.5
     y = _luma(np.clip(c, 0, 1))[..., 0]
     weight = 1 - np.abs(y - 0.35)  # grain strongest in shadows/mids (approx)
     return c + (n * weight)[..., None]
@@ -640,14 +691,48 @@ def _vignette(c, s):
     yy = np.arange(h, dtype=np.float32)[:, None]
     xx = np.arange(w, dtype=np.float32)[None, :]
     cx, cy = w / 2.0, h / 2.0
-    d = np.sqrt(((xx - cx) / cx) ** 2 + ((yy - cy) / cy) ** 2) / np.sqrt(2)
+    dx = (xx - cx) / cx
+    dy = (yy - cy) / cy
+    d = np.sqrt(dx ** 2 + dy ** 2) / np.sqrt(2)
+    # Roundness (Lightroom: -100 square .. 0 default .. +100 circular). The default
+    # shape above is the ellipse, so roundness 0 leaves it untouched; positive
+    # blends toward a true circle in pixel space, negative toward a rectangle.
+    round_ = _g(s, "PostCropVignetteRoundness", _g(s, "VignetteRoundness", 0))
+    if round_ > 0:
+        k = min(round_ / 100.0, 1.0)
+        dc = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / max(min(cx, cy), 1.0)
+        d = d * (1 - k) + np.clip(dc, 0, 2) * k
+    elif round_ < 0:
+        k = min(-round_ / 100.0, 1.0)
+        dr = np.maximum(np.abs(dx), np.abs(dy))
+        d = d * (1 - k) + dr * k
     mid = _g(s, "PostCropVignetteMidpoint", _g(s, "VignetteMidpoint", 50)) / 100.0
-    feather = _g(s, "PostCropVignetteFeather", 50) / 100.0
+    feather = _g(s, "PostCropVignetteFeather", _g(s, "VignetteFeather", 50)) / 100.0
     start = mid * 0.9
     soft = max(1 - feather, 0.05)
     v = np.clip((d - start) / max((1 - start) * soft + 0.15, 0.05), 0, 1)
     v = v ** 1.5
-    return c * (1 + (amt / 100.0) * v[..., None] * 0.9)
+    # Style: 1 highlight priority (default), 2 colour priority, 3 paint overlay.
+    # HighlightContrast protects (or pushes) the bright pixels inside the vignette.
+    # Only act when the preset actually asks for a style or a highlight contrast:
+    # absent keys keep the shipped look byte-identical.
+    style = int(_g(s, "PostCropVignetteStyle", 0)) if "PostCropVignetteStyle" in s else 0
+    hc = np.clip(_g(s, "PostCropVignetteHighlightContrast", 0) / 100.0, -1, 1) \
+        if "PostCropVignetteHighlightContrast" in s else 0.0
+    if style == 1 or hc:
+        luma = _luma(np.clip(c, 0, 1))[..., 0]
+        hl = np.clip((luma - 0.5) / 0.5, 0, 1)
+        if style == 1:
+            v = v * (1 - 0.35 * hl)
+        if hc:
+            v = v * (1 - 0.5 * hc * hl)
+    strength = (amt / 100.0) * 0.9
+    if style == 3:
+        # paint overlay: lay the vignette colour over the frame instead of scaling it
+        tint = 0.0 if amt < 0 else 1.0
+        a = np.clip(np.abs(strength) * v, 0, 1)[..., None]
+        return c * (1 - a) + tint * a
+    return c * (1 + strength * v[..., None])
 
 
 def _calibration(c, s):
