@@ -238,6 +238,10 @@ def grading_v2(c, s, g):
         return c
     blend = g(s, "ColorGradeBlending", 50) / 100.0
     bal = g(s, "SplitToningBalance", 0) / 100.0
+    if "ColorGradeBalance" in s:
+        # 2012 colour-grading balance; it moves the same split the legacy key does,
+        # and before this it was dropped on the floor.
+        bal = g(s, "ColorGradeBalance", 0) / 100.0
     lab = srgb_to_oklab(np.clip(c, 0, 1))
     L = lab[..., 0]
     pivot = 0.62 - 0.25 * bal                          # balance moves the shadow/highlight split
