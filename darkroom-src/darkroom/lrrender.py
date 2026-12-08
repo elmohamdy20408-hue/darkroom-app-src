@@ -919,3 +919,35 @@ def render_preset_file(image: Image.Image, path: str) -> Image.Image:
     from .lrpreset import parse_preset
     settings, _raw, _fmt = parse_preset(path)
     return render(image, settings)
+
+_PROFILE_NOTE_KEYS = ("ProfileName", "Look")
+
+
+def unapplied_profile_notes(settings: dict) -> list[str]:
+    """Profile references a preset asked for that this render cannot honour.
+
+    A preset carrying CameraProfile="Embedded" asked for the camera's own
+    rendering; without a camera-profile stage it is rendered as sRGB. Until now
+    that happened silently, so the look was flattened with no trace of why. One
+    line per unhonoured key, naming the value the preset requested.
+
+    Pure: reads a settings dict, touches no pixels and no state, so it is safe to
+    call before a render, after a render, or in a batch log.
+    """
+    s = settings or {}
+    notes: list[str] = []
+    name = s.get("CameraProfile")
+    if name:
+        honoured = False
+        if _v2(s):
+            from .colorlab import PROFILES
+            honoured = str(name) in PROFILES
+        if not honoured:
+            notes.append("CameraProfile '%s' not applied: no camera profile of that name is "
+                         "shipped, so this render used sRGB" % str(name))
+    for key in _PROFILE_NOTE_KEYS:
+        v = s.get(key)
+        if v:
+            notes.append("%s '%s' not applied: camera and creative profiles are not shipped"
+                         % (key, str(v)))
+    return notes
